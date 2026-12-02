@@ -358,13 +358,21 @@ re-prompt for item 5, and chose floats with `round()` for item 8.
    shown again. This is not an error.
 6. The whole line is checked before calculating; a malformed line is always
    invalid input.
-7. Non-finite results (`inf`, `nan`) are invalid input. Line length is capped
-   at 200 characters and bracket depth at 50; going over either is invalid
-   input. The author accepts that a correct but over-long expression gets
-   `Error: invalid input`; there is no third error message. Because
-   `round()` returns `inf` unchanged, this rule is the only thing that stops
-   `inf` being printed, so it needs its own acceptance criterion (for
-   example a 400-digit number).
+7. Line length is capped at 200 characters; a longer line is invalid input.
+   The author accepts that a correct but over-long expression gets
+   `Error: invalid input`; there is no third error message.
+
+   *Revised during drafting:* the brief first also made `inf`/`nan` results
+   invalid input and capped bracket depth at 50. Both were dropped, for two
+   reasons:
+   *   **`inf` and `nan` can't occur.** Within 200 characters, results stay
+       below about `1e200`, so the check would be dead code with no
+       reachable test.
+   *   **Nesting is already safe.** 200 characters allow at most 99 nested
+       levels, which a recursive parser handles. This was checked under
+       pytest.
+
+   See `design_draft.md`, Alternatives E and F.
 8. Arithmetic: floats, with the result rounded once by `round(x, 2)` (ties
    to even). The spec gives worked examples, including `1/8 → 0.12`,
    `3/8 → 0.38` and `5.35 / 2 → 2.67`. A result that would show as `-0.00`
