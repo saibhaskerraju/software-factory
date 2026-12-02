@@ -68,14 +68,6 @@ Then make sure the spec is ready for the factory:
   The EGM steps never set this line: approval is a human decision, and the
   factory refuses any spec without it.
 
-Two other EGM commands are useful here:
-
-- `/egm:egm-lite`: a faster flow for small changes, such as revising an
-  existing spec or a bug fix, instead of steps 1–4.
-- `/egm:egm-drift-report specs/`: run now and then after features merge. It
-  reports where the code and the specs have drifted apart, and you decide
-  which one to fix.
-
 ## How to use it
 
 1. **Write a spec** with EGM, as described in
