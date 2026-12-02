@@ -1,7 +1,7 @@
 # Command-Line Calculator
 
 *   **Author:** saibhaskerraju
-*   **Status:** Draft
+*   **Status:** Approved
 *   **Date:** 2026-12-02
 
 --------------------------------------------------------------------------------
@@ -10,8 +10,9 @@
 
 This spec describes an interactive calculator that runs in a terminal.
 
-*   **Starting it:** the user runs `python3 -m calculator`, either from
-    inside `src/` or from the repository root with `PYTHONPATH=src`.
+*   **Starting it:** the user runs `python3 run_calculator.py` from the
+    repository root. `python3 -m calculator` also works, either from inside
+    `src/` or from the repository root with `PYTHONPATH=src`.
 *   **Using it:** it shows the prompt `> ` and reads one line at a time. Each
     line is an arithmetic expression using `+`, `-`, `*`, `/` and
     parentheses.
@@ -61,7 +62,9 @@ requirements.
 
 Each goal points to the acceptance criteria that define it exactly.
 
-*   **Run command.** `python3 -m calculator` starts the calculator (AC16).
+*   **Run commands.** `python3 -m calculator` starts the calculator
+    (AC16). So does `python3 run_calculator.py` from the repository root,
+    with no `PYTHONPATH` set (AC17).
 *   **Operators.** `+`, `-`, `*` and `/` with parentheses work with the usual
     precedence. Operators of the same level are done from left to right
     (AC1).
@@ -175,7 +178,7 @@ If `MAX_LINE_LENGTH` is raised, both points must be checked again.
 *   **AC10–AC15:** call `main()`, with `sys.stdin` replaced by an
     `io.StringIO` holding the given input. The test compares standard output
     exactly.
-*   **AC16:** run the program as a separate process.
+*   **AC16 and AC17:** run the program as a separate process.
 
 In this section, `\n`, `\t` and `\r` stand for a newline, a tab and a
 carriage return.
@@ -329,6 +332,18 @@ real `input()` never runs, no prompt is printed, and standard output is
 *   **Expected:** exit code 0, standard output `> 14.00\n> `, and empty
     standard error.
 
+**AC17: Runs from the repository root as a script.** The test runs
+`[sys.executable, "run_calculator.py"]` as a separate process:
+
+*   **Working directory:** `cwd` is the repository root,
+    `str(Path(__file__).resolve().parents[1])`.
+*   **Environment:** a copy of `os.environ` with `PYTHONPATH` removed, so
+    the script has to find `src/` by itself.
+*   **Input:** `2 + 3 * 4\nquit\n`.
+*   **Timeout:** 10 seconds.
+*   **Expected:** exit code 0, standard output `> 14.00\n> `, and empty
+    standard error.
+
 ## Code Constraints
 
 These two rules come from this design. They are checked by the reviewer
@@ -347,6 +362,16 @@ agent, not by tests. All other code rules come from CLAUDE.md.
 
 The package has two code modules, `evaluator.py` and `cli.py`, plus
 `__main__.py` and an `__init__.py` that holds only a docstring.
+
+There is also one small launcher outside the package, `run_calculator.py`,
+at the repository root:
+
+*   It adds `src/` to Python's import path, based on the script's own
+    location, so it works without `PYTHONPATH`.
+*   Then it calls `cli.main()`.
+*   It is the only Python file outside `src/` and `tests/`. This is a
+    deliberate exception to the Layout section of CLAUDE.md, so that the
+    calculator can be run as a plain script from the root.
 
 ```text
              stdin                                  stdout
@@ -526,7 +551,20 @@ The grammar has no rule for a sign in front of a factor, so `-3`, `+3`,
     overflow prints `inf` rather than crashing. The check would be code no
     test can reach.
 
-### Alternative E: A 50-level limit on bracket nesting
+### Alternative E: A root launcher named `calculator.py`
+
+*   **Pros**: `python calculator.py` matches the original request.
+*   **Cons**: a root `calculator.py` has the same name as the `calculator`
+    package, so it hides the package.
+    *   A test in a scratch copy showed that `python3 -m calculator`, run
+        from the repository root with `PYTHONPATH=src`, ran the root file
+        instead of the package. That breaks AC16.
+    *   Inside the root script, `import calculator` also finds the script
+        itself first, not the package.
+*   **Reason for Rejection**: Rejected by author in favour of
+    `run_calculator.py`, which has no clash with the package name.
+
+### Alternative F: A 50-level limit on bracket nesting
 
 *   **Reason for Rejection**: Rejected by author. The 200-character limit
     already caps nesting at 99 levels, and AC9 tests that depth. A second
@@ -620,6 +658,24 @@ stop.
 
 *   **Covers**: the AC9 loop example, AC10–AC15, and AC16.
 
+#### 8. `run_calculator.py` (repository root)
+
+*   **Content**, in this order:
+    1.  a module docstring;
+    2.  `import sys` and `from pathlib import Path`;
+    3.  `sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))`;
+    4.  `from calculator.cli import main`;
+    5.  `raise SystemExit(main())` inside an `if __name__ == "__main__":`
+        guard.
+*   **Why the order matters**: the import of `calculator.cli` must come after
+    the path line, so it can find the package.
+*   **Other content**: none.
+*   **Tests**: AC17 covers it.
+
+#### 9. `tests/test_run_calculator.py`
+
+*   **Covers**: AC17.
+
 The planner also writes `plans/calculator.md`. No other files are created or
 changed.
 
@@ -627,10 +683,10 @@ changed.
 
 *   **Tests**: run `python3 -m pytest -q` from the repository root. Every
     test must pass, and none may be skipped.
-*   **Criteria coverage**: each of AC1–AC16 maps to at least one test in the
+*   **Criteria coverage**: each of AC1–AC17 maps to at least one test in the
     plan's criterion → test table.
 *   **Manual check**: done by the author before merging.
-    1.  Run `cd src && python3 -m calculator`.
+    1.  From the repository root, run `python3 run_calculator.py`.
     2.  Type `2 + 3 * 4` and check that it prints `14.00`.
     3.  Type `quit`.
 *   **Minimum versions**: Python 3.10 and pytest 7.0. pytest 7.0 is the first
