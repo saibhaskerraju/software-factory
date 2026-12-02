@@ -21,7 +21,7 @@ EGM spec ─► approve ─► plan ─► test ─► code ─► pytest loop �
 
 | Stage | Who | Output |
 |-------|-----|--------|
-| Spec | You, with the `egm` plugin | `specs/<feature>.md` |
+| Spec | You, with the `egm` plugin (brainstorm → draft → review → resolve) | `specs/<feature>.md` |
 | Approve | You | `Status: Approved` in the spec |
 | Plan | `planner` agent | `plans/<feature>.md`: tasks + criterion → test map |
 | Test | `tester` agent | failing pytest tests in `tests/` |
@@ -46,10 +46,33 @@ EGM spec ─► approve ─► plan ─► test ─► code ─► pytest loop �
 | `specs/` | Approved specs (input) |
 | `plans/` | Generated plans |
 
+## Writing a spec with EGM
+
+Run these in one Claude Code session with the `egm` plugin installed. In Claude
+Code every EGM command takes the `/egm:` prefix. That session is the
+"elephant": it keeps the context from one step to the next.
+
+| # | Command | What it does | Why |
+|---|---------|--------------|-----|
+| 1 | `/egm:egm-brainstorm <idea>` | Asks you clarifying questions, has fresh goldfish reviewers challenge the idea, and writes `concepts_brief.md`. | Settles the problem, scope and trade-offs before any spec text exists, while changing direction is still cheap. |
+| 2 | `/egm:egm-draft` | Turns the brief into a design doc section by section, pausing for your feedback after each one. | You shape every section yourself, so the spec says what you mean. Save the result as `specs/<feature>.md`, not EGM's default `docs/designs/`. |
+| 3 | `/egm:egm-review specs/<feature>.md` | Fresh-context reviewers check the spec in five stages: zoom out, comprehension, design critique, a second zoom out, and implementation readiness. | The goldfish see only the spec, as the factory's agents will. Anything they can't understand or build from, `planner` and `coder` can't either. |
+| 4 | `/egm:egm-resolve` | Walks you through the review findings, applies the fixes you accept, and argues back where the design is already right. | Expect a lot of review feedback: you decide what to change and what to ignore. Repeat steps 3–4 until no blocking findings are left. |
+
+Then make sure the spec is ready for the factory:
+
+- It has **numbered acceptance criteria** (`AC1`, `AC2`, …). `planner` maps
+  each one to a test, and `tester` writes tests only for what they say.
+- It respects `CLAUDE.md`: Python 3, standard library only.
+- You have read it yourself and added **`Status: Approved`** near the top.
+  The EGM steps never set this line: approval is a human decision, and the
+  factory refuses any spec without it.
+
 ## How to use it
 
-1. **Write a spec** with the `egm` plugin and save it as `specs/<feature>.md`.
-   Include numbered acceptance criteria (`AC1`, `AC2`, …).
+1. **Write a spec** with EGM, as described in
+   [Writing a spec with EGM](#writing-a-spec-with-egm), and save it as
+   `specs/<feature>.md`.
 2. **Approve it.** Review the spec yourself and add `Status: Approved` near
    the top. The pipeline refuses unapproved specs.
 3. **Commit and push** the spec.
