@@ -92,14 +92,14 @@ T11 belong to the **coder stage**; the coder ticks each one after running
 failures after every edit. That is expected and is not a reason to stop.
 
 ### Tester stage
-- [ ] T1: Create `pytest.ini` at the repository root with exactly
+- [x] T1: Create `pytest.ini` at the repository root with exactly
   `[pytest]` and `pythonpath = src`. (The tester owns this file; the coder
   must not create or change it.)
-- [ ] T2: Write `tests/test_evaluator.py` with the AC1 to AC9 tests from the
+- [x] T2: Write `tests/test_evaluator.py` with the AC1 to AC9 tests from the
   table.
-- [ ] T3: Write `tests/test_cli.py` with the AC9 loop test and the AC10 to
+- [x] T3: Write `tests/test_cli.py` with the AC9 loop test and the AC10 to
   AC16 tests from the table.
-- [ ] T4: Write `tests/test_run_calculator.py` with the AC17 test. Run
+- [x] T4: Write `tests/test_run_calculator.py` with the AC17 test. Run
   pytest and confirm that every test file fails only with
   `ModuleNotFoundError: calculator`, because `src/calculator/` does not exist
   yet.
