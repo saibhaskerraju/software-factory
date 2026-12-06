@@ -1,0 +1,16 @@
+{
+  "name": "software-factory",
+  "owner": {
+    "name": "saibhaskerraju"
+  },
+  "metadata": {
+    "description": "The software factory plugin: approved specs in, reviewed pull requests out."
+  },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./plugin",
+      "description": "Approved specs in, reviewed pull requests out."
+    }
+  ]
+}

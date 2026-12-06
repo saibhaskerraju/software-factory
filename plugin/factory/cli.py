@@ -1,0 +1,114 @@
+"""factoryctl: the deterministic side of the factory. Agents recommend; this decides.
+
+Run as ``python3 <plugin>/factoryctl.py <command> ...`` from the app repo root.
+Every command prints one JSON object on stdout; errors exit 1 with {"error": ...}.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from factory import config, finish, gate, git, job, lessons, new, spec
+
+ERRORS = (
+    FileNotFoundError,
+    job.JobError,
+    spec.SpecError,
+    config.ConfigError,
+    git.GitError,
+    new.NewAppError,
+)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="factoryctl", description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="app repo root")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("check-spec").add_argument("spec", type=Path)
+    sub.add_parser("start").add_argument("spec", type=Path)
+    for name in ("next", "gate", "finish", "reapprove", "show"):
+        sub.add_parser(name).add_argument("job")
+    complete = sub.add_parser("complete")
+    complete.add_argument("job")
+    complete.add_argument("stage")
+    for name in ("block", "resume"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("job")
+        cmd.add_argument("text")
+    sub.add_parser("status")
+    new_app = sub.add_parser("new")
+    new_app.add_argument("spec", type=Path)
+    new_app.add_argument("--owner", required=True)
+    new_app.add_argument("--workdir", type=Path, default=Path.cwd())
+    new_app.add_argument("--template", default=new.DEFAULT_TEMPLATE)
+    lesson = sub.add_parser("lesson")
+    lesson_sub = lesson.add_subparsers(dest="lesson_command", required=True)
+    add = lesson_sub.add_parser("add")
+    add.add_argument("text")
+    add.add_argument("--agents", default="")
+    add.add_argument("--layers", default="")
+    lesson_sub.add_parser("list")
+    return parser
+
+
+def _split(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _spec_summary(path: Path) -> dict:
+    found = spec.load(path)
+    return {
+        "id": found.id,
+        "title": found.title,
+        "app": found.app,
+        "layers": list(found.layers),
+        "criteria": list(found.criteria),
+    }
+
+
+def _status(root: Path) -> dict:
+    keys = ("id", "title", "stage", "status", "blocked_reason", "gate_failures", "review_round")
+    return {"jobs": [{key: item[key] for key in keys} for item in job.list_jobs(root)]}
+
+
+def _lesson(root: Path, args: argparse.Namespace) -> dict:
+    if args.lesson_command == "add":
+        return lessons.add(root, args.text, _split(args.agents), _split(args.layers))
+    return {"lessons": lessons.all_lessons(root), "promote": lessons.to_promote(root)}
+
+
+def dispatch(args: argparse.Namespace) -> object:
+    """Run one command and return what to print. Spec paths are relative to the root."""
+    root = args.root.resolve()
+    if getattr(args, "spec", None) is not None:
+        args.spec = (root / args.spec).resolve()
+    commands = {
+        "check-spec": lambda: _spec_summary(args.spec),
+        "start": lambda: job.start(root, args.spec),
+        "next": lambda: job.next_action(root, args.job),
+        "complete": lambda: job.complete(root, args.job, args.stage),
+        "gate": lambda: gate.run(root, args.job),
+        "finish": lambda: finish.run(root, args.job),
+        "block": lambda: job.block(root, args.job, args.text),
+        "resume": lambda: job.resume(root, args.job, args.text),
+        "reapprove": lambda: job.reapprove(root, args.job),
+        "show": lambda: job.load(root, args.job),
+        "status": lambda: _status(root),
+        "new": lambda: {
+            "app": str(new.create(args.spec, args.owner, args.workdir.resolve(), args.template))
+        },
+        "lesson": lambda: _lesson(root, args),
+    }
+    return commands[args.command]()
+
+
+def main(argv: list[str]) -> int:
+    """Entry point: print the command's JSON result, or the error and exit 1."""
+    args = _parser().parse_args(argv)
+    try:
+        result = dispatch(args)
+    except ERRORS as error:
+        print(json.dumps({"error": str(error)}))
+        return 1
+    print(json.dumps(result, indent=2, default=str))
+    return 0

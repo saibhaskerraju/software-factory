@@ -1,103 +1,133 @@
 # software-factory
 
-An experiment in running a **software factory** with Claude Code cloud sessions.
-You write and approve a spec, and a fixed pipeline of Claude Code subagents
-plans, tests, codes, reviews and opens a pull request.
+A Claude Code plugin that turns an **approved spec** into a **reviewed pull
+request** for a Next.js / FastAPI / Postgres app. Every app starts from the
+[`saibhaskerraju/fullstack`](https://github.com/saibhaskerraju/fullstack)
+template, so agents extend known code and standards instead of inventing them.
 
-Specs are written with Google's **Elephant-Goldfish Model (EGM)**, through the
-`egm` Claude Code plugin. The "elephant" holds the full context and drafts the
-spec. Fresh-context "goldfish" reviewers read it cold and flag gaps, ambiguity
-and scope creep. This repo covers what happens *after* a spec is approved; it
-has no spec-writing command of its own.
+The rule that holds it together: **code decides, agents recommend.** A small
+standard-library Python program, `factoryctl`, owns the job state, checks every
+stage's output, runs the gate and decides what comes next. Agents do the
+creative work and never move the job on themselves.
 
-No application is built yet. This repo is the factory, not a product.
-
-## Pipeline
+## Flow
 
 ```
-EGM spec ─► approve ─► plan ─► test ─► code ─► pytest loop ─► review ─► fix ─► PR
- (egm)      (human)  planner  tester  coder     (until green)  reviewer  coder
+ EGM spec ─► approve ─► /factory:new ─► /factory:run ──────────────────────────────► PR ─► you merge
+ (egm)       (you)      app repo from   plan ─► tests ─► build:db ─► build:api ─► build:web
+                        the template                                        │
+                                        ┌──────────── fix ◄── fail ── gate ◄┘
+                                        └──────────────────────────► gate ─► review ─► finish
+                                                                    ▲          │
+                                                                    └── fix ◄──┘ fail
 ```
 
-| Stage | Who | Output |
-|-------|-----|--------|
-| Spec | You, with the `egm` plugin (brainstorm → draft → review → resolve) | `specs/<feature>.md` |
-| Approve | You | `Status: Approved` in the spec |
-| Plan | `planner` agent | `plans/<feature>.md`: tasks + criterion → test map |
-| Test | `tester` agent | failing pytest tests in `tests/` |
-| Code | `coder` agent | implementation in `src/`, nothing beyond the spec |
-| Test loop | `/build-from-spec` | `pytest` re-run until green (max 5 rounds) |
-| Review | `reviewer` agent | issues list against the spec and `CLAUDE.md` |
-| Fix | `coder` agent | blocker/major issues fixed, suite still green |
-| PR | `/build-from-spec` | pull request linking the spec and plan |
+| Stage | Who | Checked by `factoryctl` before the job moves on |
+|-------|-----|-------------------------------------------------|
+| plan | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks` |
+| tests | `test-writer` | only test files changed; every AC named by a test |
+| build:db / api / web | `builder`, once per layer | no test changed since the test stage |
+| gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts |
+| review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings ending in `Verdict: pass/fail/fail-tests` |
+| fix / fix-tests | `builder` / `test-writer` | as above, then back through the gate |
+| finish | `factoryctl finish` | records the spec in `factory.json`, writes the PR body |
+| retro | `retro`, only if the job needed fixes or a person | records lessons fed into later briefs |
 
-## What's in the repo
+The orchestrator (`/factory:run`) only relays: it asks `factoryctl next`,
+delegates to the named agent with the prompt it is given, and reports.
+
+### What stops bad work
+
+- **Approval is a fingerprint.** Only `status: approved` specs start, and the
+  spec's hash is stored. Editing it mid-job blocks the job until
+  `factoryctl reapprove`.
+- **Layers are explicit.** The spec's `layers: [db, api, web]` must be a subset
+  of the app's `factory.json` layers. Stages and reviewers follow from them.
+- **Tests come first and stay put.** The test-writer may only change tests; the
+  builder may never change them. Enforced three times: a PreToolUse hook, the
+  stage check and the gate.
+- **The gate scan** blocks added `noqa`, `type: ignore`, `eslint-disable`,
+  `@ts-ignore`, `nosec`, `except: pass`, skipped/focused tests, deleted tests,
+  and any change to locked paths (`azure-mcp/`, telemetry, `docs/specs/`,
+  `factory.json`, `.env.local`). Changes to CI, compose, Dockerfiles, Taskfile
+  and `CLAUDE.md` pass but are flagged for reviewers and listed in the PR.
+- **Loops end.** The same gate failure twice in a row, too many gate failures
+  (default 5) or too many review rounds (default 3) hand the job to a person.
+- **You merge.** The factory opens the PR; it never merges.
+
+## Install
+
+Requires Claude Code, Python 3.12+, git, the GitHub CLI (`gh`), Docker and
+[Task](https://taskfile.dev) for the app's checks.
+
+```bash
+claude plugin marketplace add saibhaskerraju/software-factory
+```
+
+```bash
+claude plugin install factory@software-factory
+```
+
+Plugin commands are namespaced: `/factory:new`, `/factory:run`,
+`/factory:status`, `/factory:resume`.
+
+## Use
+
+1. **Write the spec** with the `egm` plugin, starting from
+   [`plugin/templates/spec.md`](plugin/templates/spec.md). For a new app, keep it
+   in this repo at `inbox/<app>/<id>/spec.md` (EGM notes beside it). For a new
+   feature of an existing app, put it in that app at `docs/specs/<id>/spec.md`.
+2. **Approve it**: set `status: approved` and commit.
+3. **New app only**: in a session in this repo, run
+   `/factory:new inbox/<app>/<id>/spec.md`. It creates a private repo from the
+   template, keeps only the spec's layers, commits the spec to
+   `docs/specs/<id>/` and pushes.
+4. **Build**: in a Claude Code session in the app repo, run
+   `/factory:run docs/specs/<id>/spec.md`. Watch, or leave it.
+5. **When it stops for you**, it says why and where to look. Answer with
+   `/factory:resume <id> <answer>`, then `/factory:run <id>`.
+6. **Review and merge the PR.** Check everything under "Needs a person before merge".
+
+Job state lives in the app repo under `.factory/jobs/<id>/` (git-ignored
+locally): `job.json`, the briefs each agent read, gate reports with full logs,
+and review files. Plans (`docs/plans/`) and lessons
+(`docs/factory/lessons.json`) are committed with the work.
+
+### Per-app settings
+
+Optional, in the app's `factory.json`:
+
+```json
+"factory": {
+  "checks": ["task verify"],
+  "max_gate_failures": 5,
+  "max_review_rounds": 3
+}
+```
+
+## Layout
 
 | Path | Purpose |
 |------|---------|
-| `CLAUDE.md` | Project rules: Python 3, standard library only, pytest, small typed functions, spec first |
-| `.claude/agents/planner.md` | Turns an approved spec into `plans/<feature>.md` |
-| `.claude/agents/tester.md` | Writes pytest tests from the spec's acceptance criteria |
-| `.claude/agents/coder.md` | Implements the plan, nothing beyond the spec |
-| `.claude/agents/reviewer.md` | Reviews the diff against the spec and `CLAUDE.md` (read-only) |
-| `.claude/commands/build-from-spec.md` | The `/build-from-spec` pipeline command |
-| `.claude/settings.json` | `PostToolUse` hook: runs pytest after every Edit/Write |
-| `.claude/hooks/run-pytest.sh` | The hook script: quiet, exits 0 when no tests exist |
-| `specs/` | Approved specs (input) |
-| `plans/` | Generated plans |
+| `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
+| `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
+| `plugin/factory/` | `factoryctl` package: `spec`, `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `cli` |
+| `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
+| `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
+| `plugin/skills/` | `new`, `run`, `status`, `resume` |
+| `plugin/hooks/hooks.json` | PreToolUse guard on Read/Edit/Write |
+| `plugin/templates/spec.md` | The spec template |
+| `inbox/` | Approved specs for apps that do not exist yet |
+| `tests/` | pytest suite for the factory itself |
 
-## Writing a spec with EGM
+## Develop the factory
 
-Run these in one Claude Code session with the `egm` plugin installed. In Claude
-Code every EGM command takes the `/egm:` prefix. That session is the
-"elephant": it keeps the context from one step to the next.
+```bash
+python3 -m pytest -q
+```
 
-| # | Command | What it does | Why |
-|---|---------|--------------|-----|
-| 1 | `/egm:egm-brainstorm <idea>` | Asks you clarifying questions, has fresh goldfish reviewers challenge the idea, and writes `concepts_brief.md`. | Settles the problem, scope and trade-offs before any spec text exists, while changing direction is still cheap. |
-| 2 | `/egm:egm-draft` | Turns the brief into a design doc section by section, pausing for your feedback after each one. | You shape every section yourself, so the spec says what you mean. Save the result as `specs/<feature>.md`, not EGM's default `docs/designs/`. |
-| 3 | `/egm:egm-review specs/<feature>.md` | Fresh-context reviewers check the spec in five stages: zoom out, comprehension, design critique, a second zoom out, and implementation readiness. | The goldfish see only the spec, as the factory's agents will. Anything they can't understand or build from, `planner` and `coder` can't either. |
-| 4 | `/egm:egm-resolve` | Walks you through the review findings, applies the fixes you accept, and argues back where the design is already right. | Expect a lot of review feedback: you decide what to change and what to ignore. Repeat steps 3–4 until no blocking findings are left. |
+`factoryctl` can be run by hand from an app repo:
 
-Then make sure the spec is ready for the factory:
-
-- It has **numbered acceptance criteria** (`AC1`, `AC2`, …). `planner` maps
-  each one to a test, and `tester` writes tests only for what they say.
-- It respects `CLAUDE.md`: Python 3, standard library only.
-- You have read it yourself and added **`Status: Approved`** near the top.
-  The EGM steps never set this line: approval is a human decision, and the
-  factory refuses any spec without it.
-
-## How to use it
-
-1. **Write a spec** with EGM, as described in
-   [Writing a spec with EGM](#writing-a-spec-with-egm), and save it as
-   `specs/<feature>.md`.
-2. **Approve it.** Review the spec yourself and add `Status: Approved` near
-   the top. The pipeline refuses unapproved specs.
-3. **Commit and push** the spec.
-4. **Start a Claude Code cloud session** on this repo (claude.ai/code) and run:
-   ```
-   /build-from-spec specs/<feature>.md
-   ```
-5. **Review the PR** it opens. It links the spec and plan, maps each acceptance
-   criterion to its tests, and lists any remaining reviewer notes.
-
-You can also run a single stage by asking for that agent directly, for example
-"use the reviewer agent on specs/word-count.md".
-
-## Pytest hook
-
-After every `Edit` or `Write`, `.claude/hooks/run-pytest.sh` runs
-`python3 -m pytest -q`:
-
-- no test files yet, or pytest not installed → exits 0 silently
-- all tests pass (or none collected) → exits 0 silently
-- failures → prints the last 30 lines to stderr and exits 2, so Claude sees
-  the failure straight away
-
-## Requirements
-
-- Python 3
-- `pytest` (`pip install pytest`), the only dependency, used for tests
-- Claude Code, with the `egm` plugin for writing specs
+```bash
+python3 /path/to/software-factory/plugin/factoryctl.py status
+```
