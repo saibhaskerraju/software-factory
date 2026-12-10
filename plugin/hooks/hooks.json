@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/guard.py\""
+            "shell": "bash",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/guard.py\""
           }
         ]
       }

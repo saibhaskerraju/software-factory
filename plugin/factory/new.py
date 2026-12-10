@@ -16,7 +16,15 @@ class NewAppError(Exception):
 
 
 def _run(cwd: Path, *args: str) -> str:
-    result = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        list(args),
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if result.returncode != 0:
         raise NewAppError(f"{' '.join(args)}: {result.stderr.strip() or result.stdout.strip()}")
     return result.stdout

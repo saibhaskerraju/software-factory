@@ -24,7 +24,14 @@ class CheckResult:
 def run_check(root: Path, command: str, log: Path) -> CheckResult:
     """Run one check through the shell; keep the full output in a log file."""
     result = subprocess.run(
-        command, shell=True, cwd=root, capture_output=True, text=True, check=False
+        command,
+        shell=True,
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
     output = result.stdout + result.stderr
     log.write_text(output)
