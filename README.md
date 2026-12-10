@@ -57,10 +57,8 @@ delegates to the named agent with the prompt it is given, and reports.
 
 ## Install
 
-Requires Claude Code, Python 3.12+ (or [uv](https://docs.astral.sh/uv/), which
-fetches it), git, the GitHub CLI (`gh`), Docker and [Task](https://taskfile.dev)
-for the app's checks. On Windows, Claude Code runs the factory's commands in Git
-Bash, which comes with Git for Windows; work from PowerShell as usual.
+Requires Claude Code, Python 3.12+, git, the GitHub CLI (`gh`), Docker and
+[Task](https://taskfile.dev) for the app's checks.
 
 ```bash
 claude plugin marketplace add saibhaskerraju/software-factory
@@ -115,7 +113,6 @@ Optional, in the app's `factory.json`:
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
 | `plugin/factory/` | `factoryctl` package: `spec`, `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
-| `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
 | `plugin/skills/` | `new`, `run`, `status`, `resume` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read/Edit/Write |
@@ -132,5 +129,5 @@ python3 -m pytest -q
 `factoryctl` can be run by hand from an app repo:
 
 ```bash
-sh /path/to/software-factory/plugin/py.sh /path/to/software-factory/plugin/factoryctl.py status
+python3 /path/to/software-factory/plugin/factoryctl.py status
 ```

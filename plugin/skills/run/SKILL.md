@@ -3,7 +3,7 @@ name: run
 description: Run the software factory on an approved spec in the current app repo, from plan to an open pull request. Use when the user says /factory:run, "run the factory", or "build spec <id>".
 argument-hint: <docs/specs/<id>/spec.md | job id>
 disable-model-invocation: true
-allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(git status *), Bash(git log *), Bash(git push *), Bash(gh pr create *), Read, Agent
+allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/factoryctl.py *), Bash(git status *), Bash(git log *), Bash(git push *), Bash(gh pr create *), Read, Agent
 ---
 
 # Factory run
@@ -12,7 +12,7 @@ You are the orchestrator. You do not plan, write code, write tests or review.
 `factoryctl` decides every step; you carry it out and report. Never edit
 `.factory/jobs/*/job.json` or any project file yourself.
 
-`factoryctl` below means: `sh "${CLAUDE_PLUGIN_ROOT}/py.sh" "${CLAUDE_PLUGIN_ROOT}/factoryctl.py"`
+`factoryctl` below means: `python3 ${CLAUDE_PLUGIN_ROOT}/factoryctl.py`
 Run it from the app repo root. It prints JSON; `{"error": ...}` means the step was refused.
 
 ## 1. Start or continue
@@ -61,7 +61,7 @@ or by editing and recommitting the spec, then `factoryctl reapprove <id>`.
    using `title` and `pr_body` from the finish result. Find the base branch with
    `git log` if unsure; it is the branch `factory/<id>` was created from.
 3. If `retro` is true, call Agent with `subagent_type` `factory:retro` and the prompt:
-   `Retrospective for job <id>. Use this factoryctl command: sh "${CLAUDE_PLUGIN_ROOT}/py.sh" "${CLAUDE_PLUGIN_ROOT}/factoryctl.py"`
+   "Retrospective for job <id>. Use this factoryctl command: python3 ${CLAUDE_PLUGIN_ROOT}/factoryctl.py".
    Then push again.
 4. Report the PR link, the gate and review results, and every item under
    "Needs a person before merge". A person reviews and merges; you never merge.
