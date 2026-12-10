@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from factory import git
@@ -45,17 +46,13 @@ def create(inbox_spec: Path, owner: str, workdir: Path, template: str = DEFAULT_
 
 
 def _initialise(target: Path, spec: spec_mod.Spec) -> None:
+    """Keep the spec's layers, refresh the API contract, and commit the result."""
     commit = git.head(target)
-    _run(
-        target,
-        "python3",
-        "scripts/init.py",
-        spec.app,
-        "--layers",
-        ",".join(spec.layers),
-        "--template-commit",
-        commit,
-    )
+    layers = ",".join(spec.layers)
+    init = ["scripts/init.py", spec.app, "--layers", layers, "--template-commit", commit]
+    _run(target, sys.executable, *init)
+    if "api" in spec.layers:
+        _run(target, "task", "contract:update")
     git.run(target, "add", "-A")
     git.run(target, "commit", "-m", f"chore: initialise {spec.app} ({', '.join(spec.layers)})")
 

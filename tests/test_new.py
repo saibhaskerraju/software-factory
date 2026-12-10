@@ -26,10 +26,13 @@ def template(tmp_path: Path) -> Path:
     return bare
 
 
-def fake_gh(remote: Path):
+def fake_gh(remote: Path, calls: list[tuple[str, ...]]):
     real = new._run
 
     def run(cwd: Path, *args: str) -> str:
+        if args[0] == "task":
+            calls.append(args)
+            return ""
         if args[0] == "gh":
             target = args[3].split("/")[1]
             real(cwd, "git", "clone", "-q", str(remote), target)
@@ -45,7 +48,8 @@ def fake_gh(remote: Path):
 
 
 def test_creates_inits_and_commits_the_spec(tmp_path: Path, template: Path, monkeypatch) -> None:
-    monkeypatch.setattr(new, "_run", fake_gh(template))
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(new, "_run", fake_gh(template, calls))
     inbox = tmp_path / "inbox/todo/0001-todo-list"
     inbox.mkdir(parents=True)
     (inbox / "spec.md").write_text(spec_text("db, api"))
@@ -58,6 +62,7 @@ def test_creates_inits_and_commits_the_spec(tmp_path: Path, template: Path, monk
     assert '"layers": ["db", "api"]' in (app / "factory.json").read_text()
     assert git(app, "status", "--porcelain") == ""
     assert "origin/main" in git(app, "branch", "-r")
+    assert calls == [("task", "contract:update")]
 
 
 def test_refuses_a_draft_spec(tmp_path: Path) -> None:
