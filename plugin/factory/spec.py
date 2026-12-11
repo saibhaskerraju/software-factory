@@ -9,6 +9,8 @@ LAYERS = ("db", "api", "web")
 ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
 APP_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,38}[a-z0-9]$")
 AC_PATTERN = re.compile(r"\bAC(\d+)\b")
+COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+NO_QUESTIONS = ("", "none", "none.", "n/a", "-")
 REQUIRED_SECTIONS = ("Goal", "User stories", "Acceptance criteria", "Out of scope")
 LAYER_SECTIONS = {"db": "Data model", "api": "API", "web": "Screens"}
 
@@ -117,6 +119,7 @@ def load(path: Path) -> Spec:
     missing = [name for name in needed if not found.get(name, "").strip()]
     if missing:
         raise SpecError(f"missing or empty sections: {', '.join(missing)}")
+    check_no_open_questions(found.get("Open questions", ""))
     return Spec(
         path=path,
         id=spec_id,
@@ -126,6 +129,16 @@ def load(path: Path) -> Spec:
         criteria=acceptance_criteria(found["Acceptance criteria"]),
         fingerprint=fingerprint(text),
     )
+
+
+def check_no_open_questions(text: str) -> None:
+    """An approved spec has settled everything: its Open questions section is empty."""
+    remaining = COMMENT.sub("", text).strip()
+    if remaining.lower() not in NO_QUESTIONS:
+        raise SpecError(
+            "spec is approved but 'Open questions' is not empty; settle them in EGM, "
+            f"clear the section, then approve again:\n{remaining}"
+        )
 
 
 def fingerprint(text: str) -> str:

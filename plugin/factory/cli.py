@@ -1,6 +1,6 @@
 """factoryctl: the deterministic side of the factory. Agents recommend; this decides.
 
-Run as ``python3 <plugin>/factoryctl.py <command> ...`` from the app repo root.
+Run as ``sh <plugin>/py.sh <plugin>/factoryctl.py <command> ...`` from the app repo root.
 Every command prints one JSON object on stdout; errors exit 1 with {"error": ...}.
 """
 

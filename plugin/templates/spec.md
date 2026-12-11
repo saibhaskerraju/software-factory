@@ -63,4 +63,5 @@ the spec, and this list settles disputes.
 
 ## Open questions
 
-Leave empty before approval. A spec with open questions is not approved.
+<!-- Questions EGM has not settled yet. Empty this section (or write "None")
+before approval: the factory refuses an approved spec with open questions. -->
