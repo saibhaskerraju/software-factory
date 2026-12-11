@@ -69,12 +69,26 @@ def test_front_matter_is_required(tmp_path: Path) -> None:
         spec.load(write(tmp_path, "# no front matter\n"))
 
 
+def test_refuses_an_approved_spec_with_open_questions(tmp_path: Path) -> None:
+    text = spec_text() + "\n## Open questions\n- Should results be rounded?\n"
+    with pytest.raises(spec.SpecError, match="Should results be rounded"):
+        spec.load(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("answer", ["", "None", "none.", "<!-- guidance only -->"])
+def test_accepts_an_empty_open_questions_section(tmp_path: Path, answer: str) -> None:
+    text = spec_text() + f"\n## Open questions\n{answer}\n"
+    assert spec.load(write(tmp_path, text)).id == "0001-todo-list"
+
+
 def test_fingerprint_changes_with_any_edit() -> None:
     assert spec.fingerprint("a") != spec.fingerprint("a ")
 
 
-def test_template_spec_is_valid_once_approved() -> None:
+def test_template_spec_is_valid_once_approved(tmp_path: Path) -> None:
     template = Path(__file__).parent.parent / "plugin/templates/spec.md"
+    approved = template.read_text().replace("status: draft", "status: approved", 1)
+    assert spec.load(write(tmp_path, approved)).criteria == ("AC1", "AC2")
     fields, body = spec.parse_front_matter(template.read_text())
     assert fields["status"] == "draft"
     assert spec.validate_layers(fields["layers"]) == ("db", "api", "web")
