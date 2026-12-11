@@ -1,17 +1,21 @@
 # Inbox
 
-Specs for apps that do not exist yet. Each lives in its own folder:
+The first spec of each new app, before the app's repository exists:
 
 ```
-inbox/<app>/<id>/spec.md      the spec (start from plugin/templates/spec.md)
-inbox/<app>/<id>/egm/         EGM review notes and reports, kept for reference
+inbox/<app>/<id>/spec.md      the spec, in the factory's format
+inbox/<app>/<id>/egm/         the EGM brief, design doc and review reports
 ```
 
-1. Write the spec with the Elephant-Goldfish Model (egm plugin) until reviews are clean.
-2. A person sets `status: approved` and commits it here.
-3. `/factory:new inbox/<app>/<id>/spec.md` creates the app repo from the template
+1. In a Claude Code session in this repo, shape the idea with EGM:
+   `/egm:egm-brainstorm`, `/egm:egm-draft`, then `/egm:egm-review` and
+   `/egm:egm-resolve` until the reviews are clean.
+2. `/factory:spec <design doc>` writes the spec here as a draft and moves the EGM
+   files into its `egm/` folder.
+3. Read it, clear "Open questions", set `status: approved` yourself and commit.
+4. `/factory:new inbox/<app>/<id>/spec.md` creates the app repo from the template
    and copies the whole folder to `docs/specs/<id>/` there.
 
-From then on the app repo holds the spec of record. Specs for later features of
-an existing app go straight into that app's `docs/specs/<id>/spec.md`; the inbox
-is only for the first spec of a new app.
+From then on the app repo holds the spec of record. Later features of an
+existing app follow the same steps inside that app's repo, where `/factory:spec`
+files them in `docs/specs/<id>/`.

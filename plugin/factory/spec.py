@@ -102,11 +102,30 @@ def _required(fields: dict[str, str | list[str]], key: str) -> str:
 
 
 def load(path: Path) -> Spec:
-    """Read and validate a spec; raise SpecError naming the first problem."""
+    """Read and validate an approved spec; raise SpecError naming the first problem."""
     text = path.read_text(encoding="utf-8")
     fields, body = parse_front_matter(text)
     if _required(fields, "status").lower() != "approved":
         raise SpecError("spec is not approved: set 'status: approved' after review")
+    check_no_open_questions(sections(body).get("Open questions", ""))
+    return _validate(path, text, fields, body)
+
+
+def load_draft(path: Path) -> Spec:
+    """Validate a spec's structure whatever its status; open questions are allowed."""
+    text = path.read_text(encoding="utf-8")
+    fields, body = parse_front_matter(text)
+    return _validate(path, text, fields, body)
+
+
+def open_questions(path: Path) -> str:
+    """The text left in a spec's Open questions section, without comments."""
+    _, body = parse_front_matter(path.read_text(encoding="utf-8"))
+    remaining = COMMENT.sub("", sections(body).get("Open questions", "")).strip()
+    return "" if remaining.lower() in NO_QUESTIONS else remaining
+
+
+def _validate(path: Path, text: str, fields: dict[str, str | list[str]], body: str) -> Spec:
     spec_id = _required(fields, "id")
     if not ID_PATTERN.match(spec_id):
         raise SpecError("'id' must look like 0001-short-name")
@@ -119,7 +138,6 @@ def load(path: Path) -> Spec:
     missing = [name for name in needed if not found.get(name, "").strip()]
     if missing:
         raise SpecError(f"missing or empty sections: {', '.join(missing)}")
-    check_no_open_questions(found.get("Open questions", ""))
     return Spec(
         path=path,
         id=spec_id,
