@@ -1,0 +1,81 @@
+"""Spec parsing and validation."""
+
+from pathlib import Path
+
+import pytest
+
+from conftest import spec_text
+from factory import spec
+
+
+def write(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "spec.md"
+    path.write_text(text)
+    return path
+
+
+def test_loads_an_approved_spec(tmp_path: Path) -> None:
+    loaded = spec.load(write(tmp_path, spec_text()))
+    assert loaded.id == "0001-todo-list"
+    assert loaded.layers == ("db", "api", "web")
+    assert loaded.criteria == ("AC1", "AC2")
+
+
+def test_layers_are_put_in_build_order(tmp_path: Path) -> None:
+    assert spec.load(write(tmp_path, spec_text("web, api, db"))).layers == ("db", "api", "web")
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"status": "draft"}, "not approved"),
+        ({"id": "todo"}, "'id'"),
+        ({"app": "Todo App"}, "'app'"),
+    ],
+)
+def test_rejects_bad_front_matter(tmp_path: Path, changes: dict, message: str) -> None:
+    with pytest.raises(spec.SpecError, match=message):
+        spec.load(write(tmp_path, spec_text(**changes)))
+
+
+def test_rejects_web_and_db_without_api(tmp_path: Path) -> None:
+    with pytest.raises(spec.SpecError, match="need api"):
+        spec.load(write(tmp_path, spec_text("db, web")))
+
+
+def test_rejects_unknown_layer(tmp_path: Path) -> None:
+    with pytest.raises(spec.SpecError, match="unknown layers"):
+        spec.load(write(tmp_path, spec_text("db, mobile")))
+
+
+def test_requires_the_section_of_each_layer(tmp_path: Path) -> None:
+    text = spec_text("api").replace("## API\nPOST /api/v1/todos.\n", "")
+    with pytest.raises(spec.SpecError, match="API"):
+        spec.load(write(tmp_path, text))
+
+
+def test_does_not_require_sections_of_other_layers(tmp_path: Path) -> None:
+    text = spec_text("db").replace("## Screens\nA list page.\n", "")
+    assert spec.load(write(tmp_path, text)).layers == ("db",)
+
+
+def test_criteria_must_not_have_gaps(tmp_path: Path) -> None:
+    with pytest.raises(spec.SpecError, match="AC1..ACn"):
+        spec.load(write(tmp_path, spec_text().replace("AC2", "AC3")))
+
+
+def test_front_matter_is_required(tmp_path: Path) -> None:
+    with pytest.raises(spec.SpecError, match="front matter"):
+        spec.load(write(tmp_path, "# no front matter\n"))
+
+
+def test_fingerprint_changes_with_any_edit() -> None:
+    assert spec.fingerprint("a") != spec.fingerprint("a ")
+
+
+def test_template_spec_is_valid_once_approved() -> None:
+    template = Path(__file__).parent.parent / "plugin/templates/spec.md"
+    fields, body = spec.parse_front_matter(template.read_text())
+    assert fields["status"] == "draft"
+    assert spec.validate_layers(fields["layers"]) == ("db", "api", "web")
+    assert spec.acceptance_criteria(spec.sections(body)["Acceptance criteria"]) == ("AC1", "AC2")

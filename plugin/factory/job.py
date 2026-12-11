@@ -1,0 +1,448 @@
+"""The job state machine. It is the only writer of job.json.
+
+A job moves plan -> tests -> build:<layer>... -> gate -> review -> finish.
+Failures insert fix stages; caps and repeated failures hand the job to a person.
+Agents report back through the orchestrator; this module checks their work
+before a job may move on.
+"""
+
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+
+from factory import config, git, lessons, paths, routing
+from factory import spec as spec_mod
+
+JOBS_DIR = Path(".factory/jobs")
+PLANS_DIR = Path("docs/plans")
+SPECS_DIR = Path("docs/specs")
+VERDICT = re.compile(r"^Verdict:\s*(pass|fail-tests|fail)\s*$", re.MULTILINE | re.IGNORECASE)
+
+
+class JobError(Exception):
+    """The requested step is not allowed now; the message says what to do."""
+
+
+def job_dir(root: Path, job_id: str) -> Path:
+    """Local, uncommitted folder holding a job's state, briefs and reports."""
+    return root / JOBS_DIR / job_id
+
+
+def load(root: Path, job_id: str) -> dict:
+    """Read a job's state."""
+    path = job_dir(root, job_id) / "job.json"
+    if not path.exists():
+        raise JobError(f"no job {job_id}; start it with: factoryctl start <spec>")
+    return json.loads(path.read_text())
+
+
+def save(root: Path, job: dict) -> None:
+    """Write a job's state. Only this package calls it."""
+    path = job_dir(root, job["id"]) / "job.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(job, indent=2) + "\n")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _event(job: dict, event: str, detail: str = "") -> None:
+    job["events"].append({"at": _now(), "stage": job["stage"], "event": event, "detail": detail})
+
+
+def plan_path(job_id: str) -> Path:
+    """Where the planner writes the plan for a job."""
+    return PLANS_DIR / f"{job_id}.md"
+
+
+def mentions(text: str, criterion: str) -> bool:
+    """True when text names the criterion: AC1, ac1 or test_ac1_x, but not AC10 or vac1."""
+    pattern = rf"(?<![A-Za-z0-9]){criterion}(?![0-9])"
+    return re.search(pattern, text, re.IGNORECASE) is not None
+
+
+# --------------------------------------------------------------------------- start
+
+
+def start(root: Path, spec_path: Path) -> dict:
+    """Validate an approved spec against the app and open a job on a new branch."""
+    app = config.load(root)
+    spec = spec_mod.load(spec_path)
+    _check_spec_fits_app(root, spec, app)
+    if (job_dir(root, spec.id) / "job.json").exists():
+        raise JobError(f"job {spec.id} exists; continue it with: factoryctl next {spec.id}")
+    if not git.is_clean(root):
+        raise JobError("working tree has uncommitted changes; commit or stash them first")
+    git.exclude(root, ".factory/")
+    branch = f"factory/{spec.id}"
+    git.run(root, "checkout", "-b", branch)
+    job = _new_job(root, spec, branch)
+    _event(job, "started", f"layers={','.join(spec.layers)}")
+    save(root, job)
+    return job
+
+
+def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
+    """Initial state of a job: first stage, queue, counters and empty history."""
+    stages = routing.stages(spec.layers)
+    head = git.head(root)
+    return {
+        "id": spec.id,
+        "title": spec.title,
+        "spec": str(spec.path.relative_to(root)),
+        "fingerprint": spec.fingerprint,
+        "layers": list(spec.layers),
+        "criteria": list(spec.criteria),
+        "reviewers": routing.reviewers(spec.layers),
+        "branch": branch,
+        "base": head,
+        "stage": stages[0],
+        "queue": stages[1:],
+        "stage_start": head,
+        "status": "running",
+        "blocked_reason": None,
+        "tests_commit": None,
+        "gate_failures": 0,
+        "last_gate_signature": None,
+        "review_round": 1,
+        "fix_inputs": [],
+        "flags": [],
+        "notes": [],
+        "events": [],
+    }
+
+
+def _check_spec_fits_app(root: Path, spec: spec_mod.Spec, app: config.AppConfig) -> None:
+    expected = (root / SPECS_DIR / spec.id / "spec.md").resolve()
+    if spec.path.resolve() != expected:
+        raise JobError(f"the spec must live at {expected.relative_to(root.resolve())}")
+    if spec.app != app.name:
+        raise JobError(f"spec is for app '{spec.app}' but this repo is '{app.name}'")
+    missing = set(spec.layers) - set(app.layers)
+    if missing:
+        raise JobError(
+            f"spec needs layers this app does not have: {', '.join(sorted(missing))}. "
+            "Adding a layer is a decision for a person, not the factory."
+        )
+    tracked = git.run(root, "ls-files", str(spec.path.resolve().relative_to(root.resolve())))
+    if not tracked.strip():
+        raise JobError("commit the approved spec before starting the job")
+
+
+# ---------------------------------------------------------------------------- next
+
+
+def next_action(root: Path, job_id: str) -> dict:
+    """What the orchestrator must do now. Writes the brief for agent stages."""
+    job = _check_fingerprint(root, load(root, job_id))
+    if job["status"] == "blocked":
+        return {"action": "human", "job": job_id, "reason": job["blocked_reason"]}
+    if job["status"] == "done":
+        return {"action": "done", "job": job_id, "pr_body": str(job_dir(root, job_id) / "pr.md")}
+    stage = job["stage"]
+    if stage == "gate":
+        return {"action": "gate", "job": job_id, "run": f"factoryctl gate {job_id}"}
+    if stage == "review":
+        return _review_action(root, job)
+    if stage == "finish":
+        return {"action": "finish", "job": job_id, "run": f"factoryctl finish {job_id}"}
+    return _agent_action(root, job)
+
+
+def _check_fingerprint(root: Path, job: dict) -> dict:
+    """Block the job if the approved spec was edited since it started."""
+    text = (root / job["spec"]).read_text(encoding="utf-8")
+    if spec_mod.fingerprint(text) == job["fingerprint"] or job["status"] != "running":
+        return job
+    return block(
+        root,
+        job["id"],
+        f"the spec changed after approval; run 'factoryctl reapprove {job['id']}' or restore it",
+    )
+
+
+def _agent_action(root: Path, job: dict) -> dict:
+    agent = routing.agent_for(job["stage"])
+    brief = write_brief(root, job, agent)
+    return {
+        "action": "agent",
+        "job": job["id"],
+        "stage": job["stage"],
+        "agent": agent,
+        "prompt": f"Factory job {job['id']}, stage {job['stage']}. "
+        f"Read {brief.relative_to(root)} first and do exactly what it says.",
+        "then": f"factoryctl complete {job['id']} {job['stage']}",
+    }
+
+
+def _review_action(root: Path, job: dict) -> dict:
+    round_ = job["review_round"]
+    outputs = {}
+    for reviewer in job["reviewers"]:
+        brief = write_brief(root, job, reviewer)
+        outputs[reviewer] = {
+            "prompt": f"Factory job {job['id']}, review round {round_}. "
+            f"Read {brief.relative_to(root)} first and do exactly what it says.",
+            "writes": str(review_path(job, reviewer).as_posix()),
+        }
+    return {
+        "action": "review",
+        "job": job["id"],
+        "round": round_,
+        "agents": outputs,
+        "then": f"factoryctl complete {job['id']} review",
+    }
+
+
+def review_path(job: dict, reviewer: str) -> Path:
+    """Where a reviewer writes its findings for the current round."""
+    return JOBS_DIR / job["id"] / "reviews" / f"{reviewer}-r{job['review_round']}.md"
+
+
+# ------------------------------------------------------------------------ complete
+
+
+def complete(root: Path, job_id: str, stage: str) -> dict:
+    """Check an agent stage's output and advance; raise JobError if it is not done."""
+    job = load(root, job_id)
+    if job["status"] != "running":
+        raise JobError(f"job is {job['status']}: {job['blocked_reason'] or ''}")
+    if stage != job["stage"]:
+        raise JobError(f"job is at stage '{job['stage']}', not '{stage}'")
+    if stage == "review":
+        return _complete_review(root, job)
+    if not git.is_clean(root):
+        raise JobError("commit the stage's work first; the working tree is not clean")
+    CHECKS[_kind(stage)](root, job)
+    if stage in ("tests", "fix-tests"):
+        job["tests_commit"] = git.head(root)
+    _event(job, "completed")
+    _advance(root, job)
+    return job
+
+
+def _kind(stage: str) -> str:
+    return "build" if stage.startswith("build:") else stage
+
+
+def _check_plan(root: Path, job: dict) -> None:
+    path = root / plan_path(job["id"])
+    if not path.exists():
+        raise JobError(f"the planner must write {plan_path(job['id'])}")
+    text = path.read_text(encoding="utf-8")
+    missing = [ac for ac in job["criteria"] if not mentions(text, ac)]
+    if missing:
+        raise JobError(f"the plan does not map these criteria to tests: {', '.join(missing)}")
+    if "## Tasks" not in text:
+        raise JobError("the plan needs a '## Tasks' section")
+
+
+def _check_tests(root: Path, job: dict) -> None:
+    changed = git.changed_files(root, job["stage_start"])
+    not_tests = [p for p in changed if not paths.is_test(p)]
+    if not_tests:
+        raise JobError(
+            f"the test-writer may only change tests; also changed: {', '.join(not_tests)}"
+        )
+    if job["stage"] == "fix-tests":
+        return
+    tests_text = _all_test_text(root)
+    missing = [ac for ac in job["criteria"] if not mentions(tests_text, ac)]
+    if missing:
+        raise JobError(f"no test names these criteria: {', '.join(missing)}")
+
+
+def _all_test_text(root: Path) -> str:
+    files = git.run(root, "ls-files").splitlines()
+    return "\n".join(
+        (root / f).read_text(encoding="utf-8", errors="replace") for f in files if paths.is_test(f)
+    )
+
+
+def _check_build(root: Path, job: dict) -> None:
+    if job["tests_commit"] is None:
+        return
+    touched = [p for p in git.changed_files(root, job["tests_commit"]) if paths.is_test(p)]
+    if touched:
+        raise JobError(
+            "builders may not change tests; revert: "
+            + ", ".join(touched)
+            + ". If a test is wrong, report BLOCKED with the reason."
+        )
+
+
+CHECKS = {
+    "plan": _check_plan,
+    "tests": _check_tests,
+    "fix-tests": _check_tests,
+    "build": _check_build,
+    "fix": _check_build,
+}
+
+
+def _read_verdicts(root: Path, job: dict) -> dict[str, str]:
+    """Each reviewer's verdict for this round; refuse if a file or verdict is missing."""
+    verdicts = {}
+    for reviewer in job["reviewers"]:
+        path = root / review_path(job, reviewer)
+        match = VERDICT.search(path.read_text(encoding="utf-8")) if path.exists() else None
+        if match is None:
+            raise JobError(
+                f"{reviewer} must write {review_path(job, reviewer)} "
+                "ending in 'Verdict: pass|fail|fail-tests'"
+            )
+        verdicts[reviewer] = match.group(1).lower()
+    return verdicts
+
+
+def _complete_review(root: Path, job: dict) -> dict:
+    verdicts = _read_verdicts(root, job)
+    _event(job, "reviewed", json.dumps(verdicts))
+    failed = [r for r, v in verdicts.items() if v != "pass"]
+    if not failed:
+        _advance(root, job)
+        return job
+    if job["review_round"] >= config.load(root).max_review_rounds:
+        _block(
+            job, f"reviews still failing after {job['review_round']} rounds: {', '.join(failed)}"
+        )
+        save(root, job)
+        return job
+    job["fix_inputs"] = [str(review_path(job, r)) for r in failed]
+    job["review_round"] += 1
+    fix = ["fix-tests"] if "fail-tests" in verdicts.values() else []
+    _goto(root, job, [*fix, "fix", "gate", "review", "finish"])
+    return job
+
+
+# ------------------------------------------------------------------- transitions
+
+
+def _advance(root: Path, job: dict) -> None:
+    _goto(root, job, job["queue"])
+
+
+def _goto(root: Path, job: dict, stages: list[str]) -> None:
+    job["stage"], job["queue"] = stages[0], stages[1:]
+    job["stage_start"] = git.head(root)
+    _event(job, "entered")
+    save(root, job)
+
+
+def _block(job: dict, reason: str) -> None:
+    job["status"] = "blocked"
+    job["blocked_reason"] = reason
+    _event(job, "blocked", reason)
+
+
+def block(root: Path, job_id: str, reason: str) -> dict:
+    """Hand the job to a person with a reason."""
+    job = load(root, job_id)
+    _block(job, reason)
+    save(root, job)
+    return job
+
+
+def resume(root: Path, job_id: str, note: str) -> dict:
+    """A person answered; record the answer for the next agent and continue."""
+    job = load(root, job_id)
+    if job["status"] != "blocked":
+        raise JobError("job is not blocked")
+    job["status"], job["blocked_reason"] = "running", None
+    job["notes"].append(note)
+    if job["stage"] == "gate":
+        job["gate_failures"], job["last_gate_signature"] = 0, None
+    _event(job, "resumed", note)
+    save(root, job)
+    return job
+
+
+def reapprove(root: Path, job_id: str) -> dict:
+    """Accept an edited spec: validate it again and restart from the plan."""
+    job = load(root, job_id)
+    spec = spec_mod.load(root / job["spec"])
+    if not git.is_clean(root):
+        raise JobError("commit the edited spec first")
+    job.update(
+        fingerprint=spec.fingerprint,
+        criteria=list(spec.criteria),
+        status="running",
+        blocked_reason=None,
+        tests_commit=None,
+    )
+    _event(job, "reapproved")
+    _goto(root, job, routing.stages(tuple(job["layers"])))
+    return job
+
+
+# ---------------------------------------------------------------------------- brief
+
+
+def write_brief(root: Path, job: dict, agent: str) -> Path:
+    """The single file an agent reads first: what to do, inputs, lessons."""
+    lines = [
+        f"# Brief: {agent}, job {job['id']} ({job['title']})",
+        "",
+        f"- Stage: {job['stage']}"
+        + (f" (review round {job['review_round']})" if job["stage"] == "review" else ""),
+        f"- Spec (approved, read-only): {job['spec']}",
+        f"- Plan: {plan_path(job['id'])}",
+        f"- Layers: {', '.join(job['layers'])}",
+        f"- Acceptance criteria: {', '.join(job['criteria'])}",
+        f"- Branch: {job['branch']} (base {job['base'][:12]})",
+        "",
+        "## Your task",
+        STAGE_TASKS.get(_kind(job["stage"]), "").format(
+            layer=job["stage"].partition(":")[2],
+            review=review_path(job, agent).as_posix(),
+            base=job["base"],
+        ),
+    ]
+    lines += _brief_context(root, job, agent)
+    path = job_dir(root, job["id"]) / f"brief-{agent}.md"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
+    """Findings to fix, gate flags, a person's answers and lessons, when there are any."""
+    lines: list[str] = []
+    if job["fix_inputs"] and job["stage"] in ("fix", "fix-tests"):
+        lines += ["", "## Fix these findings", *[f"- {p}" for p in job["fix_inputs"]]]
+    if job["flags"] and job["stage"] == "review":
+        lines += ["", "## Gate flags to answer", *[f"- {f}" for f in job["flags"]]]
+    if job["notes"]:
+        lines += ["", "## Answers from a person", *[f"- {n}" for n in job["notes"]]]
+    found = lessons.for_agent(root, agent, tuple(job["layers"]))
+    if found:
+        lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
+    return lines
+
+
+STAGE_TASKS = {
+    "plan": "Write the plan for this spec to the plan path, then commit it.",
+    "tests": "Write failing tests for every acceptance criterion as the plan maps them, "
+    "then commit them. Change only test files.",
+    "fix-tests": "Fix the tests the reviewers found wrong or missing, then commit. "
+    "Change only test files.",
+    "build": "Implement the plan's tasks for the '{layer}' layer until that layer's tests "
+    "pass, then commit. Never change tests.",
+    "fix": "Fix every finding listed below, then commit. Never change tests.",
+    "review": "Review the diff from {base} to HEAD against the spec and the standards, "
+    "and write your findings to {review}. End the file with one line: "
+    "'Verdict: pass', 'Verdict: fail' or 'Verdict: fail-tests'.",
+}
+
+
+# --------------------------------------------------------------------------- status
+
+
+def list_jobs(root: Path) -> list[dict]:
+    """Every job in this repo, newest first."""
+    jobs_root = root / JOBS_DIR
+    if not jobs_root.exists():
+        return []
+    jobs = [json.loads(p.read_text()) for p in jobs_root.glob("*/job.json")]
+    return sorted(jobs, key=lambda j: j["events"][0]["at"] if j["events"] else "", reverse=True)

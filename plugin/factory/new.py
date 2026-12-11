@@ -1,0 +1,64 @@
+"""Create a new app repository from the template for an approved inbox spec."""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from factory import git
+from factory import spec as spec_mod
+
+DEFAULT_TEMPLATE = "saibhaskerraju/fullstack"
+
+
+class NewAppError(Exception):
+    """The app could not be created; the message says why."""
+
+
+def _run(cwd: Path, *args: str) -> str:
+    result = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise NewAppError(f"{' '.join(args)}: {result.stderr.strip() or result.stdout.strip()}")
+    return result.stdout
+
+
+def create(inbox_spec: Path, owner: str, workdir: Path, template: str = DEFAULT_TEMPLATE) -> Path:
+    """Validate the spec, create <owner>/<app> from the template, init it, add the spec."""
+    spec = spec_mod.load(inbox_spec)
+    target = workdir / spec.app
+    if target.exists():
+        raise NewAppError(f"{target} exists; pick another folder or app name")
+    _run(
+        workdir,
+        "gh",
+        "repo",
+        "create",
+        f"{owner}/{spec.app}",
+        "--private",
+        "--template",
+        template,
+        "--clone",
+    )
+    _initialise(target, spec)
+    _add_spec(target, inbox_spec.parent, spec)
+    git.run(target, "push", "-u", "origin", "HEAD")
+    return target
+
+
+def _initialise(target: Path, spec: spec_mod.Spec) -> None:
+    """Keep the spec's layers, refresh the API contract, and commit the result."""
+    commit = git.head(target)
+    layers = ",".join(spec.layers)
+    init = ["scripts/init.py", spec.app, "--layers", layers, "--template-commit", commit]
+    _run(target, sys.executable, *init)
+    if "api" in spec.layers:
+        _run(target, "task", "contract:update")
+    git.run(target, "add", "-A")
+    git.run(target, "commit", "-m", f"chore: initialise {spec.app} ({', '.join(spec.layers)})")
+
+
+def _add_spec(target: Path, source: Path, spec: spec_mod.Spec) -> None:
+    destination = target / "docs" / "specs" / spec.id
+    shutil.copytree(source, destination)
+    git.run(target, "add", "docs/specs")
+    git.run(target, "commit", "-m", f"docs(spec): add approved spec {spec.id}")

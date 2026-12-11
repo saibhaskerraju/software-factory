@@ -1,0 +1,10 @@
+{
+  "name": "factory",
+  "version": "0.1.0",
+  "description": "A software factory: approved specs in, reviewed pull requests out. Builds Next.js / FastAPI / Postgres apps from the fullstack template with a deterministic job state machine, a gate and specialised agents.",
+  "author": {
+    "name": "saibhaskerraju"
+  },
+  "repository": "https://github.com/saibhaskerraju/software-factory",
+  "keywords": ["software-factory", "spec-driven", "fullstack", "agents"]
+}

@@ -1,0 +1,133 @@
+"""Read and validate an approved spec: front matter, sections and acceptance criteria."""
+
+import hashlib
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+LAYERS = ("db", "api", "web")
+ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
+APP_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,38}[a-z0-9]$")
+AC_PATTERN = re.compile(r"\bAC(\d+)\b")
+REQUIRED_SECTIONS = ("Goal", "User stories", "Acceptance criteria", "Out of scope")
+LAYER_SECTIONS = {"db": "Data model", "api": "API", "web": "Screens"}
+
+
+class SpecError(Exception):
+    """The spec cannot be built as written; the message says why."""
+
+
+@dataclass(frozen=True)
+class Spec:
+    """A validated spec."""
+
+    path: Path
+    id: str
+    title: str
+    app: str
+    layers: tuple[str, ...]
+    criteria: tuple[str, ...]
+    fingerprint: str
+
+
+def parse_front_matter(text: str) -> tuple[dict[str, str | list[str]], str]:
+    """Split ``---`` front matter (``key: value`` and ``key: [a, b]``) from the body."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise SpecError("spec must start with '---' front matter")
+    try:
+        end = lines.index("---", 1)
+    except ValueError as error:
+        raise SpecError("front matter is not closed with '---'") from error
+    fields: dict[str, str | list[str]] = {}
+    for line in lines[1:end]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, sep, value = line.partition(":")
+        if not sep:
+            raise SpecError(f"front matter line is not 'key: value': {line!r}")
+        fields[key.strip()] = _parse_value(value.strip())
+    return fields, "\n".join(lines[end + 1 :])
+
+
+def _parse_value(value: str) -> str | list[str]:
+    if value.startswith("[") and value.endswith("]"):
+        return [item.strip().strip("'\"") for item in value[1:-1].split(",") if item.strip()]
+    return value.strip("'\"")
+
+
+def sections(body: str) -> dict[str, str]:
+    """Map each ``## heading`` to the text under it."""
+    found: dict[str, str] = {}
+    current: str | None = None
+    for line in body.splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            found[current] = ""
+        elif current is not None:
+            found[current] += line + "\n"
+    return found
+
+
+def validate_layers(value: object) -> tuple[str, ...]:
+    """Check the layers field: a non-empty subset of db/api/web; web+db needs api."""
+    if not isinstance(value, list) or not value:
+        raise SpecError("'layers' must be a non-empty list, e.g. [db, api, web]")
+    unknown = set(value) - set(LAYERS)
+    if unknown:
+        raise SpecError(f"unknown layers: {', '.join(sorted(unknown))}")
+    if {"web", "db"} <= set(value) and "api" not in value:
+        raise SpecError("layers web + db need api: the browser reaches data via /api")
+    return tuple(layer for layer in LAYERS if layer in value)
+
+
+def acceptance_criteria(text: str) -> tuple[str, ...]:
+    """The AC ids in the section, which must be AC1, AC2, ... without gaps."""
+    numbers = [int(n) for n in AC_PATTERN.findall(text)]
+    unique = list(dict.fromkeys(numbers))
+    if not unique:
+        raise SpecError("'Acceptance criteria' has no numbered criteria (AC1, AC2, ...)")
+    if sorted(unique) != list(range(1, len(unique) + 1)):
+        raise SpecError(f"acceptance criteria must be numbered AC1..ACn, found {unique}")
+    return tuple(f"AC{n}" for n in sorted(unique))
+
+
+def _required(fields: dict[str, str | list[str]], key: str) -> str:
+    value = fields.get(key)
+    if not isinstance(value, str) or not value:
+        raise SpecError(f"front matter needs '{key}'")
+    return value
+
+
+def load(path: Path) -> Spec:
+    """Read and validate a spec; raise SpecError naming the first problem."""
+    text = path.read_text(encoding="utf-8")
+    fields, body = parse_front_matter(text)
+    if _required(fields, "status").lower() != "approved":
+        raise SpecError("spec is not approved: set 'status: approved' after review")
+    spec_id = _required(fields, "id")
+    if not ID_PATTERN.match(spec_id):
+        raise SpecError("'id' must look like 0001-short-name")
+    app = _required(fields, "app")
+    if not APP_PATTERN.match(app):
+        raise SpecError("'app' must be 3-40 chars of a-z, 0-9 and '-'")
+    layers = validate_layers(fields.get("layers"))
+    found = sections(body)
+    needed = list(REQUIRED_SECTIONS) + [LAYER_SECTIONS[layer] for layer in layers]
+    missing = [name for name in needed if not found.get(name, "").strip()]
+    if missing:
+        raise SpecError(f"missing or empty sections: {', '.join(missing)}")
+    return Spec(
+        path=path,
+        id=spec_id,
+        title=_required(fields, "title"),
+        app=app,
+        layers=layers,
+        criteria=acceptance_criteria(found["Acceptance criteria"]),
+        fingerprint=fingerprint(text),
+    )
+
+
+def fingerprint(text: str) -> str:
+    """Hash of the approved text; any later edit invalidates the approval."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()

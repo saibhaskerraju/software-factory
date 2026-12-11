@@ -1,0 +1,60 @@
+"""factoryctl prints JSON and turns refusals into exit code 1."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from factory import cli, lessons
+
+FACTORYCTL = Path(__file__).resolve().parent.parent / "plugin/factoryctl.py"
+
+
+def run(root: Path, *args: str) -> tuple[int, dict]:
+    result = subprocess.run(
+        [sys.executable, str(FACTORYCTL), "--root", str(root), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode, json.loads(result.stdout)
+
+
+def test_start_next_and_status(app_repo: Path) -> None:
+    code, started = run(app_repo, "start", "docs/specs/0001-todo-list/spec.md")
+    assert code == 0 and started["stage"] == "plan"
+    assert run(app_repo, "next", "0001-todo-list")[1]["agent"] == "planner"
+    assert run(app_repo, "status")[1]["jobs"][0]["stage"] == "plan"
+
+
+def test_refusal_is_json_and_exit_1(app_repo: Path) -> None:
+    assert run(app_repo, "next", "9999-missing") == (
+        1,
+        {"error": "no job 9999-missing; start it with: factoryctl start <spec>"},
+    )
+
+
+def test_check_spec(app_repo: Path) -> None:
+    code, summary = run(app_repo, "check-spec", str(app_repo / "docs/specs/0001-todo-list/spec.md"))
+    assert code == 0 and summary["criteria"] == ["AC1", "AC2"]
+
+
+def test_lessons_count_repeats_and_reach_matching_agents(app_repo: Path) -> None:
+    for _ in range(3):
+        cli.main(
+            [
+                "--root",
+                str(app_repo),
+                "lesson",
+                "add",
+                "Use Page[T] for lists.",
+                "--agents",
+                "builder",
+                "--layers",
+                "api",
+            ]
+        )
+    assert lessons.for_agent(app_repo, "builder", ("api",)) == ["L1: Use Page[T] for lists."]
+    assert lessons.for_agent(app_repo, "builder", ("web",)) == []
+    assert lessons.for_agent(app_repo, "planner", ("api",)) == []
+    assert [item["id"] for item in lessons.to_promote(app_repo)] == ["L1"]

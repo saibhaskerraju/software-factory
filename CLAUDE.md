@@ -1,42 +1,36 @@
 # Project rules
 
-This repo is a software factory. Features are built by a fixed pipeline of
-subagents (see `.claude/commands/build-from-spec.md`). These rules apply to
-every agent and every change.
+This repo is the **factory**, a Claude Code plugin in `plugin/`. It builds apps
+in other repositories; it never builds an app here. See `README.md` for the flow.
 
-## Spec first
-- Every feature starts from an **approved** spec in `specs/`. No spec, no code.
-- A spec is approved only if it says so explicitly (e.g. `Status: Approved`).
-  If it is a draft, stop and ask.
-- Specs are written separately with the Elephant-Goldfish Model (egm plugin).
-  Agents never write or rewrite specs. If a spec is ambiguous or wrong,
-  report it — do not guess.
-- Build exactly what the spec asks for. Nothing more.
+## Principles
+- Code decides, agents recommend. Every decision that can be made by a program
+  (stage order, whether a stage's output is acceptable, gate pass/fail, loop
+  limits) lives in `plugin/factory/`, not in a prompt.
+- `job.json` is written only by `plugin/factory/job.py` and `gate.py`/`finish.py`
+  through it.
+- The template repo `saibhaskerraju/fullstack` is the source of app standards.
+  Agent prompts point at the app's `CLAUDE.md` files rather than restating them.
+- `azure-mcp/` and the telemetry code always stay in every app.
 
 ## Language and dependencies
-- Python 3 only.
-- Standard library only. No third-party runtime dependencies.
-- `pytest` is the one allowed dev dependency, for tests only.
+- Python 3.12+, standard library only at runtime: the plugin runs wherever
+  Claude Code runs, with no install step.
+- `pytest` is the one dev dependency. Lint with `ruff`, type-check with `ty`.
 
 ## Code style
 - Small functions that do one thing (aim for under ~20 lines).
-- Type hints on every function signature and public attribute.
-- Docstrings on public modules, classes and functions; keep them short.
-- Clear names over comments. No dead code, no commented-out code.
-- Fail loudly: raise specific exceptions, never swallow errors silently.
+- Type hints on every function signature; short docstrings on public ones.
+- Fail loudly with specific exceptions; `factoryctl` turns them into
+  `{"error": ...}` with exit code 1. Messages say what to do next.
+- No dead or commented-out code.
 
 ## Tests
-- Tests use `pytest` and live in `tests/`, named `test_<module>.py`.
-- Every acceptance criterion in the spec has at least one test.
-- Tests are written before the implementation.
-- Run with `python3 -m pytest -q`. The suite must be green before review.
+- `tests/test_<module>.py`, run with `python3 -m pytest -q`; must be green.
+- Job, gate and CLI tests drive real temporary git repos (see `tests/conftest.py`).
 
-## Layout
-- `specs/` – approved specs (input, read-only for agents)
-- `plans/` – implementation plans, one per feature: `plans/<feature>.md`
-- `src/<package>/` – application code
-- `tests/` – pytest tests
-
-## Git
-- One feature per branch and per pull request.
-- The PR description links the spec and the plan.
+## Changing agents and skills
+- Agents live in `plugin/agents/`, skills in `plugin/skills/<name>/SKILL.md`.
+- Run `claude plugin validate .` after changing manifests, agents or skills.
+- A rule an agent breaks repeatedly belongs in the gate or the guard, not in a
+  longer prompt.
