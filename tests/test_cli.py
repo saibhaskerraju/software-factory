@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from conftest import spec_text
 from factory import cli, lessons
 
 FACTORYCTL = Path(__file__).resolve().parent.parent / "plugin/factoryctl.py"
@@ -58,3 +59,20 @@ def test_lessons_count_repeats_and_reach_matching_agents(app_repo: Path) -> None
     assert lessons.for_agent(app_repo, "builder", ("web",)) == []
     assert lessons.for_agent(app_repo, "planner", ("api",)) == []
     assert [item["id"] for item in lessons.to_promote(app_repo)] == ["L1"]
+
+
+def test_spec_save_files_a_draft(tmp_path: Path) -> None:
+    draft = json.loads(
+        subprocess.run(
+            [sys.executable, str(FACTORYCTL), "--root", str(tmp_path), "spec-draft-path"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )["path"]
+    Path(draft).write_text(spec_text().replace("status: approved\n", ""))
+    code, saved = run(tmp_path, "spec-save", "--slug", "todo-list")
+    assert code == 0 and saved["path"] == "inbox/todo/0001-todo-list/spec.md"
+    code, checked = run(tmp_path, "check-spec", "--draft", saved["path"])
+    assert code == 0 and checked["open_questions"] == ""
+    assert run(tmp_path, "check-spec", saved["path"])[0] == 1

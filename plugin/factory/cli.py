@@ -8,7 +8,7 @@ import argparse
 import json
 from pathlib import Path
 
-from factory import config, finish, gate, git, job, lessons, new, spec
+from factory import config, finish, gate, git, job, lessons, new, spec, spec_store
 
 ERRORS = (
     FileNotFoundError,
@@ -24,7 +24,12 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="factoryctl", description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="app repo root")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check-spec").add_argument("spec", type=Path)
+    check = sub.add_parser("check-spec")
+    check.add_argument("spec", type=Path)
+    check.add_argument("--draft", action="store_true", help="any status; open questions allowed")
+    sub.add_parser("spec-draft-path")
+    save = sub.add_parser("spec-save")
+    save.add_argument("--slug", required=True)
     sub.add_parser("start").add_argument("spec", type=Path)
     for name in ("next", "gate", "finish", "reapprove", "show"):
         sub.add_parser(name).add_argument("job")
@@ -55,14 +60,15 @@ def _split(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
-def _spec_summary(path: Path) -> dict:
-    found = spec.load(path)
+def _spec_summary(path: Path, draft: bool = False) -> dict:
+    found = spec.load_draft(path) if draft else spec.load(path)
     return {
         "id": found.id,
         "title": found.title,
         "app": found.app,
         "layers": list(found.layers),
         "criteria": list(found.criteria),
+        "open_questions": spec.open_questions(path),
     }
 
 
@@ -83,7 +89,9 @@ def dispatch(args: argparse.Namespace) -> object:
     if getattr(args, "spec", None) is not None:
         args.spec = (root / args.spec).resolve()
     commands = {
-        "check-spec": lambda: _spec_summary(args.spec),
+        "check-spec": lambda: _spec_summary(args.spec, args.draft),
+        "spec-draft-path": lambda: {"path": str(spec_store.draft_path(root))},
+        "spec-save": lambda: spec_store.save(root, spec_store.draft_path(root), args.slug),
         "start": lambda: job.start(root, args.spec),
         "next": lambda: job.next_action(root, args.job),
         "complete": lambda: job.complete(root, args.job, args.stage),

@@ -70,25 +70,36 @@ claude plugin marketplace add saibhaskerraju/software-factory
 claude plugin install factory@software-factory
 ```
 
-Plugin commands are namespaced: `/factory:new`, `/factory:run`,
-`/factory:status`, `/factory:resume`.
+Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
+`/factory:status`, `/factory:resume`. Install the `egm` plugin as well.
 
 ## Use
 
-1. **Write the spec** with the `egm` plugin, starting from
-   [`plugin/templates/spec.md`](plugin/templates/spec.md). For a new app, keep it
-   in this repo at `inbox/<app>/<id>/spec.md` (EGM notes beside it). For a new
-   feature of an existing app, put it in that app at `docs/specs/<id>/spec.md`.
-2. **Approve it**: set `status: approved` and commit.
-3. **New app only**: in a session in this repo, run
+Run steps 1–4 in one Claude Code session: in this repo for a new app, or in the
+app's repo for a new feature of an existing app.
+
+1. **Shape the idea with EGM**: `/egm:egm-brainstorm <your idea>` (questions and
+   challenges, writes `concepts_brief.md`), then `/egm:egm-draft` (the design doc,
+   section by section), then `/egm:egm-review <design doc>` and
+   `/egm:egm-resolve` until no blocking findings are left.
+2. **Turn it into a factory spec**: `/factory:spec <design doc>`. It asks only for
+   what the design does not state (app name, layers), writes the spec in the
+   factory's format with numbered criteria AC1..ACn, files it as a draft in
+   `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
+   app), and moves the EGM files into an `egm/` folder beside it. Optionally run
+   `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
+3. **Approve it yourself**: read it, make sure "Open questions" is empty, set
+   `status: approved` and commit. Claude is blocked from writing that line, and
+   the factory refuses specs that are not approved or still have open questions.
+4. **New app only**: in a session in this repo, run
    `/factory:new inbox/<app>/<id>/spec.md`. It creates a private repo from the
    template, keeps only the spec's layers, commits the spec to
    `docs/specs/<id>/` and pushes.
-4. **Build**: in a Claude Code session in the app repo, run
+5. **Build**: in a Claude Code session in the app repo, run
    `/factory:run docs/specs/<id>/spec.md`. Watch, or leave it.
-5. **When it stops for you**, it says why and where to look. Answer with
+6. **When it stops for you**, it says why and where to look. Answer with
    `/factory:resume <id> <answer>`, then `/factory:run <id>`.
-6. **Review and merge the PR.** Check everything under "Needs a person before merge".
+7. **Review and merge the PR.** Check everything under "Needs a person before merge".
 
 Job state lives in the app repo under `.factory/jobs/<id>/` (git-ignored
 locally): `job.json`, the briefs each agent read, gate reports with full logs,
@@ -113,11 +124,11 @@ Optional, in the app's `factory.json`:
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `cli` |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
-| `plugin/skills/` | `new`, `run`, `status`, `resume` |
+| `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read/Edit/Write |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |

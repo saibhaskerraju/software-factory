@@ -59,3 +59,38 @@ def test_inactive_for_files_outside_the_app(app_repo: Path, tmp_path: Path) -> N
 def test_main_exits_2_with_the_reason(app_repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code = guard.main(json.dumps(event(app_repo, "Edit", "factory.json")))
     assert code == 2 and "locked" in capsys.readouterr().err
+
+
+def draft_spec(root: Path, status: str = "draft") -> str:
+    path = root / "docs/specs/0002-x/spec.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(f"---\nid: 0002-x\nstatus: {status}\n---\n")
+    return "docs/specs/0002-x/spec.md"
+
+
+def test_main_session_may_refine_a_draft_spec(app_repo: Path) -> None:
+    path = draft_spec(app_repo)
+    edit = {**event(app_repo, "Edit", path), "tool_input": {"file_path": path, "new_string": "AC3"}}
+    assert guard.decide(edit) is None
+
+
+def test_agents_may_not_touch_even_a_draft_spec(app_repo: Path) -> None:
+    path = draft_spec(app_repo)
+    assert guard.decide(event(app_repo, "Edit", path, "factory:builder"))
+
+
+def test_approved_specs_stay_locked(app_repo: Path) -> None:
+    path = draft_spec(app_repo, "approved")
+    assert guard.decide(event(app_repo, "Edit", path))
+
+
+@pytest.mark.parametrize("folder", ["inbox/todo/0001-x", "docs/specs/0001-x"])
+def test_claude_never_approves_a_spec(tmp_path: Path, folder: str) -> None:
+    path = str(tmp_path / folder / "spec.md")
+    for tool_input in (
+        {"file_path": path, "old_string": "status: draft", "new_string": "status: approved"},
+        {"file_path": path, "content": "---\nstatus: Approved\n---\n"},
+        {"file_path": path, "edits": [{"new_string": "status: approved"}]},
+    ):
+        found = {"tool_name": "Write", "tool_input": tool_input, "cwd": str(tmp_path)}
+        assert "person's edit" in (guard.decide(found) or "")
