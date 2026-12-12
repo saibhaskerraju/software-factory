@@ -10,17 +10,15 @@ standard-library Python program, `factoryctl`, owns the job state, checks every
 stage's output, runs the gate and decides what comes next. Agents do the
 creative work and never move the job on themselves.
 
+![The factory floor: an approved spec enters at the dock and moves along a belt through 1 plan (planner, opus), 2 tests (test-writer, sonnet) and 3 to 5 build:db, build:api and build:web (builder, sonnet), then turns and passes 6 the gate (factoryctl, no model), 7 review (three reviewers, opus) and 8 finish (factoryctl) to a waiting truck, the pull request. A failed gate or review sends the job to the fix bay (fix-tests and fix) and back through the gate. The guard hook checks every tool call, locked paths such as azure-mcp and docs/specs never change, retro records lessons after a job that needed fixes or a person, and you approve the spec, answer blocks and merge the pull request.](docs/diagrams/factory-floor.svg)
+
 ## Flow
 
-```
- EGM spec ─► approve ─► /factory:new ─► /factory:run ──────────────────────────────► PR ─► you merge
- (egm)       (you)      app repo from   plan ─► tests ─► build:db ─► build:api ─► build:web
-                        the template                                        │
-                                        ┌──────────── fix ◄── fail ── gate ◄┘
-                                        └──────────────────────────► gate ─► review ─► finish
-                                                                    ▲          │
-                                                                    └── fix ◄──┘ fail
-```
+Before a job: shape the idea with EGM, turn it into a spec with `/factory:spec`,
+approve it yourself, and for a new app create its repo with `/factory:new`.
+Then `/factory:run` takes the job through these stages:
+
+![A job, stage by stage: an approved spec starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, which opens the pull request and, after fixes or a person, runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, or when the spec changes after approval.](docs/diagrams/job-flow.svg)
 
 | Stage | Who | Checked by `factoryctl` before the job moves on |
 |-------|-----|-------------------------------------------------|
@@ -35,6 +33,13 @@ creative work and never move the job on themselves.
 
 The orchestrator (`/factory:run`) only relays: it asks `factoryctl next`,
 delegates to the named agent with the prompt it is given, and reports.
+
+![Who decides what: you approve the spec in the app repo and start /factory:run. The orchestrator asks factoryctl next and complete; factoryctl writes job.json and the brief to the job state, which the stage agents read. Every tool call an agent makes passes the guard hook, which can deny it; agents commit to the app repo. factoryctl checks each stage's output in the app repo and runs the app checks.](docs/diagrams/architecture.svg)
+
+One build stage, call by call: what the orchestrator, `factoryctl`, the builder
+and the guard hook say to each other, and where a step is refused.
+
+![One build stage: the orchestrator runs factoryctl next, which writes the builder's brief and returns the agent and prompt. The builder's every Edit, Write or Bash call goes to the guard hook, which allows it or refuses with exit 2. The builder commits and replies DONE. The orchestrator runs factoryctl complete, which reads the files changed since the tests were written: with no test changed the job moves to the next stage, otherwise the step is refused with an error.](docs/diagrams/one-stage.svg)
 
 ### What stops bad work
 
@@ -129,10 +134,11 @@ Optional, in the app's `factory.json`:
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
 | `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume` |
-| `plugin/hooks/hooks.json` | PreToolUse guard on Read/Edit/Write |
+| `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write and Bash |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |
+| `docs/diagrams/` | The README's pictures: `draw.py` draws the factory floor and the job flow from the code; the `*.archgram.yaml` specs draw the architecture and the build stage |
 
 ## Develop the factory
 
@@ -145,3 +151,21 @@ python3 -m pytest -q
 ```bash
 sh /path/to/software-factory/plugin/py.sh /path/to/software-factory/plugin/factoryctl.py status
 ```
+
+Redraw the pictures after changing stages, reviewers, agent models, loop limits
+or the code a diagram cites. `tests/test_diagrams.py` fails while the factory
+floor or the job flow is stale.
+
+```bash
+python3 docs/diagrams/draw.py
+```
+
+```bash
+npx --yes archgram@0.10.1 check docs/diagrams/architecture.archgram.yaml
+```
+
+```bash
+npx --yes archgram@0.10.1 build docs/diagrams/architecture.archgram.yaml
+```
+
+Do the same for `docs/diagrams/one-stage.archgram.yaml`.
