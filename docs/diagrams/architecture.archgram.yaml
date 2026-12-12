@@ -1,0 +1,65 @@
+archgram: 1
+title: who decides what
+description: >-
+  You approve the spec and start /factory:run. The orchestrator asks
+  factoryctl what to do next; factoryctl writes the job state and a brief,
+  and the orchestrator hands the brief to a stage agent. The guard hook
+  sees every tool call the agent makes and denies forbidden edits. The
+  agent commits to the app repo, then factoryctl checks the stage's output
+  and runs the app's checks before the job moves on. At the end the
+  orchestrator opens a pull request for you to merge.
+direction: down
+nodes:
+  - { id: you, kind: users, label: You, note: approve · answer · merge }
+  - { id: run, kind: agent, label: /factory:run, note: orchestrator · relays only, frame: session, source: ../../plugin/skills/run/SKILL.md }
+  - id: agents
+    kind: agent
+    variant: multi
+    label: Stage agents
+    note: planner · test-writer · builder · reviewers
+    frame: session
+    source:
+      - ../../plugin/agents/planner.md
+      - ../../plugin/agents/test-writer.md
+      - ../../plugin/agents/builder.md
+      - ../../plugin/agents/code-reviewer.md
+      - ../../plugin/agents/security-reviewer.md
+      - ../../plugin/agents/ui-reviewer.md
+  - id: factoryctl
+    kind: script
+    label: factoryctl
+    note: job · gate · finish
+    frame: code
+    source:
+      - ../../plugin/factory/cli.py
+      - ../../plugin/factory/job.py
+      - ../../plugin/factory/gate.py
+      - ../../plugin/factory/finish.py
+  - id: guard
+    kind: check
+    label: guard hook
+    note: PreToolUse, denies edits
+    frame: code
+    source: [../../plugin/factory/guard.py, ../../plugin/hooks/hooks.json]
+  - { id: state, kind: storage, label: job state, note: .factory/jobs/<id>/, frame: app, source: "../../plugin/factory/job.py#JOBS_DIR = Path" }
+  - { id: repo, kind: storage, label: app repo, note: spec · plan · tests · code, frame: app, source: "../../plugin/factory/job.py#SPECS_DIR = Path" }
+  - { id: checks, kind: check, label: app checks, note: task verify, frame: app, source: "../../plugin/factory/config.py#checks: tuple[str, ...]" }
+frames:
+  - { id: session, label: Claude Code · model calls }
+  - { id: code, label: factory code · no model }
+  - { id: app, label: the app's repository }
+edges:
+  - { from: you, to: repo, label: approve spec, source: "../../plugin/factory/spec.py#.lower() != \"approved\"" }
+  - { from: you, to: run, label: start a job, source: "../../plugin/skills/run/SKILL.md#Argument: `$ARGUMENTS`" }
+  - { from: run, to: factoryctl, label: next · complete, source: "../../plugin/skills/run/SKILL.md#Repeat `factoryctl next <id>`" }
+  - { from: factoryctl, to: state, label: job.json · brief, source: "../../plugin/factory/job.py#path.write_text(json.dumps(job" }
+  - { from: run, to: agents, label: prompt, source: "../../plugin/skills/run/SKILL.md#call the Agent tool with" }
+  - { from: state, to: agents, label: brief, source: "../../plugin/agents/builder.md#Read the brief file named in your" }
+  - { from: agents, to: guard, label: each tool call, source: "../../plugin/hooks/hooks.json#\"matcher\": \"Edit|Write" }
+  - { from: agents, to: repo, label: commit, source: "../../plugin/agents/builder.md#commit with a conventional message" }
+  - { from: factoryctl, to: repo, label: check output, source: "../../plugin/factory/job.py#CHECKS[_kind(stage)](root, job)" }
+  - { from: factoryctl, to: checks, label: run, source: "../../plugin/factory/gate.py#run_check(root, cmd" }
+flows:
+  - { name: a stage's work, steps: [you, run, factoryctl, state, agents, repo] }
+  - { name: an edit the guard denies, steps: [agents, guard], stop: guard }
+  - { name: the check before the job moves on, steps: [run, factoryctl, [repo, checks]] }

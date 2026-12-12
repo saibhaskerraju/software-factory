@@ -8,16 +8,17 @@ before a job may move on.
 
 import json
 import re
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import config, git, lessons, paths, routing
+from factory import config, git, lessons, paths, routing, slop
 from factory import spec as spec_mod
 
 JOBS_DIR = Path(".factory/jobs")
 PLANS_DIR = Path("docs/plans")
 SPECS_DIR = Path("docs/specs")
-VERDICT = re.compile(r"^Verdict:\s*(pass|fail-tests|fail)\s*$", re.MULTILINE | re.IGNORECASE)
+VERDICT = re.compile(r"Verdict:\s*(pass|fail-tests|fail)", re.IGNORECASE)
 
 
 class JobError(Exception):
@@ -107,6 +108,7 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "gate_failures": 0,
         "last_gate_signature": None,
         "review_round": 1,
+        "reviewed_head": None,
         "fix_inputs": [],
         "flags": [],
         "notes": [],
@@ -141,6 +143,8 @@ def next_action(root: Path, job_id: str) -> dict:
         return {"action": "human", "job": job_id, "reason": job["blocked_reason"]}
     if job["status"] == "done":
         return {"action": "done", "job": job_id, "pr_body": str(job_dir(root, job_id) / "pr.md")}
+    if job["status"] == "abandoned":
+        return {"action": "abandoned", "job": job_id, "reason": job["blocked_reason"]}
     stage = job["stage"]
     if stage == "gate":
         return {"action": "gate", "job": job_id, "run": f"factoryctl gate {job_id}"}
@@ -196,9 +200,10 @@ def _review_action(root: Path, job: dict) -> dict:
     }
 
 
-def review_path(job: dict, reviewer: str) -> Path:
-    """Where a reviewer writes its findings for the current round."""
-    return JOBS_DIR / job["id"] / "reviews" / f"{reviewer}-r{job['review_round']}.md"
+def review_path(job: dict, reviewer: str, round_: int | None = None) -> Path:
+    """Where a reviewer writes its findings for a round, the current one by default."""
+    round_ = round_ or job["review_round"]
+    return JOBS_DIR / job["id"] / "reviews" / f"{reviewer}-r{round_}.md"
 
 
 # ------------------------------------------------------------------------ complete
@@ -220,7 +225,20 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
         job["tests_commit"] = git.head(root)
     _event(job, "completed")
     _advance(root, job)
+    if stage == "plan" and config.load(root).approve_plan:
+        _wait_for_plan_approval(job)
+        save(root, job)
     return job
+
+
+def _wait_for_plan_approval(job: dict) -> None:
+    """With approve_plan set, a person reads the plan before any test is written."""
+    _block(
+        job,
+        f"the plan is ready for you: read {plan_path(job['id']).as_posix()}. Approve it with "
+        f"/factory:resume {job['id']} <notes>, or reject it with "
+        f"factoryctl abandon {job['id']} <reason>",
+    )
 
 
 def _kind(stage: str) -> str:
@@ -248,28 +266,54 @@ def _check_tests(root: Path, job: dict) -> None:
         )
     if job["stage"] == "fix-tests":
         return
-    tests_text = _all_test_text(root)
-    missing = [ac for ac in job["criteria"] if not mentions(tests_text, ac)]
+    missing = [ac for ac, files in criteria_tests(root, job).items() if not files]
     if missing:
-        raise JobError(f"no test names these criteria: {', '.join(missing)}")
+        raise JobError(
+            f"no test this job added names these criteria: {', '.join(missing)}. "
+            "Tests from earlier specs do not count: every spec numbers from AC1"
+        )
 
 
-def _all_test_text(root: Path) -> str:
-    files = git.run(root, "ls-files").splitlines()
-    return "\n".join(
-        (root / f).read_text(encoding="utf-8", errors="replace") for f in files if paths.is_test(f)
-    )
+def criteria_tests(root: Path, job: dict) -> dict[str, list[str]]:
+    """Each criterion and the test files whose lines added by this job name it."""
+    added = slop.added_lines(git.diff(root, job["base"]))
+    texts = {path: "\n".join(lines) for path, lines in added.items() if paths.is_test(path)}
+    return {
+        ac: sorted(path for path, text in texts.items() if mentions(text, ac))
+        for ac in job["criteria"]
+    }
 
 
 def _check_build(root: Path, job: dict) -> None:
-    if job["tests_commit"] is None:
-        return
+    if job["tests_commit"] is not None:
+        _check_tests_untouched(root, job)
+    _check_layer(root, job)
+
+
+def _check_tests_untouched(root: Path, job: dict) -> None:
     touched = [p for p in git.changed_files(root, job["tests_commit"]) if paths.is_test(p)]
     if touched:
         raise JobError(
             "builders may not change tests; revert: "
             + ", ".join(touched)
             + ". If a test is wrong, report BLOCKED with the reason."
+        )
+
+
+def _check_layer(root: Path, job: dict) -> None:
+    """A build stage changes only its own layer; fix stages may change any."""
+    layer = job["stage"].partition(":")[2]
+    if not layer:
+        return
+    stray = [
+        path
+        for path in git.changed_files(root, job["stage_start"])
+        if paths.layer_of(path) not in (None, layer) and path not in slop.GENERATED
+    ]
+    if stray:
+        raise JobError(
+            f"build:{layer} may only change the {layer} layer; also changed: "
+            f"{', '.join(stray)}. Revert them, or report BLOCKED if the plan needs them"
         )
 
 
@@ -287,14 +331,21 @@ def _read_verdicts(root: Path, job: dict) -> dict[str, str]:
     verdicts = {}
     for reviewer in job["reviewers"]:
         path = root / review_path(job, reviewer)
-        match = VERDICT.search(path.read_text(encoding="utf-8")) if path.exists() else None
-        if match is None:
+        verdict = verdict_of(path.read_text(encoding="utf-8")) if path.exists() else None
+        if verdict is None:
             raise JobError(
-                f"{reviewer} must write {review_path(job, reviewer)} "
-                "ending in 'Verdict: pass|fail|fail-tests'"
+                f"{reviewer} must write {review_path(job, reviewer)} whose last line is "
+                "'Verdict: pass', 'Verdict: fail' or 'Verdict: fail-tests'"
             )
-        verdicts[reviewer] = match.group(1).lower()
+        verdicts[reviewer] = verdict
     return verdicts
+
+
+def verdict_of(text: str) -> str | None:
+    """The verdict on a review's last non-empty line; a verdict anywhere else does not count."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    match = VERDICT.fullmatch(lines[-1]) if lines else None
+    return match.group(1).lower() if match else None
 
 
 def _complete_review(root: Path, job: dict) -> dict:
@@ -311,6 +362,7 @@ def _complete_review(root: Path, job: dict) -> dict:
         save(root, job)
         return job
     job["fix_inputs"] = [review_path(job, r).as_posix() for r in failed]
+    job["reviewed_head"] = git.head(root)
     job["review_round"] += 1
     fix = ["fix-tests"] if "fail-tests" in verdicts.values() else []
     _goto(root, job, [*fix, "fix", "gate", "review", "finish"])
@@ -357,6 +409,29 @@ def block(root: Path, job_id: str, reason: str) -> dict:
     return job
 
 
+def note(root: Path, job_id: str, text: str) -> dict:
+    """A person's comment while the job runs: it reaches the next agent's brief."""
+    job = load(root, job_id)
+    if job["status"] in ("done", "abandoned"):
+        raise JobError(f"job is {job['status']}; a note would reach no agent")
+    stage = (job["queue"] or [job["stage"]])[0] if job["status"] == "running" else job["stage"]
+    job["notes"].append({"text": text, "stage": stage, "spent": False})
+    _event(job, "noted", text)
+    save(root, job)
+    return job
+
+
+def abandon(root: Path, job_id: str, reason: str) -> dict:
+    """A person stops the job for good. Its branch and commits stay as they are."""
+    job = load(root, job_id)
+    if job["status"] in ("done", "abandoned"):
+        raise JobError(f"job is already {job['status']}")
+    job["status"], job["blocked_reason"] = "abandoned", reason
+    _event(job, "abandoned", reason)
+    save(root, job)
+    return job
+
+
 def note_text(note: object) -> str:
     """An answer's text. A note from an older job file is a plain string."""
     return note["text"] if isinstance(note, dict) else str(note)
@@ -382,6 +457,16 @@ def resume(root: Path, job_id: str, note: str) -> dict:
         job["gate_failures"], job["last_gate_signature"] = 0, None
     _event(job, "resumed", note)
     save(root, job)
+    return job
+
+
+def wait_for_person(root: Path, job_id: str, seconds: float, poll: float = 2.0) -> dict:
+    """Return once the job is no longer blocked (a person answered), or after seconds."""
+    deadline = time.monotonic() + seconds
+    job = load(root, job_id)
+    while job["status"] == "blocked" and time.monotonic() < deadline:
+        time.sleep(poll)
+        job = load(root, job_id)
     return job
 
 
@@ -445,6 +530,8 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
         lines += ["", "## Fix these findings", *findings]
     if job["flags"] and job["stage"] == "review":
         lines += ["", "## Gate flags to answer", *[f"- {f}" for f in job["flags"]]]
+    if job["stage"] == "review" and job.get("reviewed_head"):
+        lines += _since_last_review(job, agent)
     open_notes = [n for n in job["notes"] if not _spent(n)]
     if open_notes:
         lines += [
@@ -456,6 +543,21 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     if found:
         lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
     return lines
+
+
+def _since_last_review(job: dict, reviewer: str) -> list[str]:
+    """Round 2 on: read the fix, not the whole job again."""
+    head, earlier = job["reviewed_head"], review_path(job, reviewer, job["review_round"] - 1)
+    return [
+        "",
+        "## Since your last review",
+        f"You reviewed this job up to {head[:12]} in {_posix(earlier)}. "
+        "Do not re-read every changed file.",
+        f"1. Run `git diff {head}..HEAD`: that is the fix. Review all of it.",
+        "2. Check that each finding in your last file is fixed; list any that are not.",
+        f"3. Read code from the full diff (`git diff {job['base']}...HEAD`) only where "
+        "the fix touches it or calls it.",
+    ]
 
 
 STAGE_TASKS = {

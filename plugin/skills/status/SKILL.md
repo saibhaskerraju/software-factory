@@ -2,6 +2,7 @@
 name: status
 description: Show the factory jobs in the current app repo, their stage and anything waiting for a person.
 disable-model-invocation: true
+model: haiku
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Read
 ---
 

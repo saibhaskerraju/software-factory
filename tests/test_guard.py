@@ -170,3 +170,26 @@ def test_main_asks_with_json_on_stdout(app_repo: Path, capsys: pytest.CaptureFix
     reply = json.loads(capsys.readouterr().out)
     assert code == 0
     assert reply["hookSpecificOutput"]["permissionDecision"] == "ask"
+
+
+def activity(root: Path) -> list[dict]:
+    log = root / ".factory/jobs/0001-x/activity.jsonl"
+    return [json.loads(line) for line in log.read_text().splitlines()]
+
+
+def test_tool_calls_of_a_running_job_reach_its_activity_log(app_repo: Path) -> None:
+    running_job(app_repo, "build:api")
+    guard.main(json.dumps(event(app_repo, "Edit", "backend/app/x.py", "factory:builder")))
+    guard.main(json.dumps(event(app_repo, "Edit", "backend/tests/test_x.py", "factory:builder")))
+    allowed, denied = activity(app_repo)
+    assert (allowed["agent"], allowed["target"], allowed["denied"]) == (
+        "builder",
+        "backend/app/x.py",
+        None,
+    )
+    assert allowed["stage"] == "build:api" and "builders never change tests" in denied["denied"]
+
+
+def test_no_activity_log_without_a_running_job(app_repo: Path) -> None:
+    guard.main(json.dumps(event(app_repo, "Edit", "backend/app/x.py", "factory:builder")))
+    assert not (app_repo / ".factory/jobs").exists()

@@ -78,13 +78,10 @@ def pr_body(root: Path, job: dict) -> str:
 
 
 def _coverage(root: Path, job: dict) -> list[str]:
-    """Each criterion and the test files that name it."""
-    files = [f for f in git.run(root, "ls-files").splitlines() if job_mod.paths.is_test(f)]
-    texts = {f: (root / f).read_text(encoding="utf-8", errors="replace") for f in files}
+    """Each criterion and the test files this job added lines to that name it."""
     rows = ["| Criterion | Tests |", "| --- | --- |"]
-    for ac in job["criteria"]:
-        found = [f"`{f}`" for f, text in texts.items() if job_mod.mentions(text, ac)]
-        rows.append(f"| {ac} | {', '.join(found) or 'none'} |")
+    for ac, files in job_mod.criteria_tests(root, job).items():
+        rows.append(f"| {ac} | {', '.join(f'`{f}`' for f in files) or 'none'} |")
     return rows
 
 

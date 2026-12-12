@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Factory board</title>
+  <link rel="stylesheet" href="board.css">
+</head>
+<body>
+  <header>
+    <h1>Factory board <span id="app"></span></h1>
+    <span id="link" class="link">connecting…</span>
+  </header>
+  <main>
+    <section id="floor" aria-label="The factory floor, live"></section>
+    <aside>
+      <section aria-labelledby="jobs-title">
+        <h2 id="jobs-title">Jobs</h2>
+        <ul id="jobs"></ul>
+        <p id="no-jobs" hidden>No jobs yet. Start one with <code>/factory:run docs/specs/&lt;id&gt;/spec.md</code>.</p>
+      </section>
+      <section id="detail" hidden>
+        <h2 id="detail-title"></h2>
+        <p id="now"></p>
+        <ol id="next" class="chips" aria-label="Stages still to come"></ol>
+        <div id="ask" class="ask" hidden>
+          <p id="reason"></p>
+          <label for="answer">Your answer, for the next agent</label>
+          <textarea id="answer" rows="3"></textarea>
+          <div class="buttons">
+            <button id="resume" type="button">Resume with this answer</button>
+            <button id="abandon" type="button" class="danger">Abandon the job</button>
+          </div>
+        </div>
+        <div id="tell" hidden>
+          <label for="note">A note for the next agent</label>
+          <textarea id="note" rows="2"></textarea>
+          <div class="buttons">
+            <button id="send-note" type="button">Send note</button>
+            <button id="stop" type="button" class="danger">Abandon the job</button>
+          </div>
+        </div>
+        <p id="said" role="status"></p>
+        <h3>Activity</h3>
+        <ol id="activity" class="feed"></ol>
+        <div id="gate" hidden>
+          <h3>Gate log <span id="gate-path"></span></h3>
+          <pre id="gate-lines"></pre>
+        </div>
+        <h3>Timeline</h3>
+        <ol id="events" class="feed"></ol>
+      </section>
+    </aside>
+  </main>
+  <script src="board.js"></script>
+</body>
+</html>

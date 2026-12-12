@@ -1,7 +1,9 @@
 """The gate: run the app's real checks and scan the diff. No agent involved."""
 
 import hashlib
+import os
 import re
+import signal
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +19,10 @@ BLAMED = re.compile(
     r"(?:^|[\s\"'(\[])([\w./-]+\.(?:py|pyi|ts|tsx|js|jsx|mjs|cjs))(?::\d+|\(\d+,\d+\)|::\w)",
     re.MULTILINE,
 )
+# Lines that say what failed, and the parts of them that change from run to run.
+FAILURE_LINE = re.compile(r"\b(fail(ed|ure|s)?|error|exception)\b|[✗✘×]", re.IGNORECASE)
+# Digits inside a name (test_ac1, V002__x.sql) are kept: they tell failures apart.
+VOLATILE = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{7,40}\b|(?<![A-Za-z_])\d+(\.\d+)?", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -29,21 +35,48 @@ class CheckResult:
     log: Path
 
 
-def run_check(root: Path, command: str, log: Path) -> CheckResult:
-    """Run one check through the shell; keep the full output in a log file."""
-    result = subprocess.run(
-        command,
-        shell=True,
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    output = result.stdout + result.stderr
-    log.write_text(output)
-    return CheckResult(command, result.returncode == 0, _excerpt(output), log)
+def run_check(root: Path, command: str, log: Path, timeout: float = 1800) -> CheckResult:
+    """Run one check through the shell, killed after timeout seconds.
+
+    Its output goes straight to the log as it runs, so a watcher can follow it.
+    """
+    with (
+        log.open("wb") as sink,
+        subprocess.Popen(
+            command,
+            shell=True,
+            cwd=root,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        ) as process,
+    ):
+        timed_out = _wait(process, timeout)
+    if timed_out:
+        with log.open("a", encoding="utf-8") as sink:
+            sink.write(f"\nfactory: killed after {timeout:g} seconds; raise check_timeout_minutes")
+            sink.write(" in factory.json if the check needs longer\n")
+    output = log.read_text(encoding="utf-8", errors="replace")
+    return CheckResult(command, process.returncode == 0, _excerpt(output), log)
+
+
+def _wait(process: subprocess.Popen, timeout: float) -> bool:
+    """Wait for a check; kill it and return True if it outlives the timeout."""
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(process)
+        process.wait()
+        return True
+    return False
+
+
+def _kill_tree(process: subprocess.Popen) -> None:
+    """Kill a check and everything it started, so a hung child cannot hold the gate."""
+    if hasattr(os, "killpg"):
+        os.killpg(process.pid, signal.SIGKILL)
+        return
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], check=False)
 
 
 def _excerpt(output: str) -> str:
@@ -76,23 +109,38 @@ def scan(root: Path, job: dict) -> list[slop.Finding]:
     return findings
 
 
+def _output(result: CheckResult) -> str:
+    """A check's full output, or its excerpt when the log cannot be read."""
+    try:
+        return result.log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return result.excerpt
+
+
 def blamed_tests(results: list[CheckResult]) -> list[str]:
     """Test files that a failed check blamed by name and position."""
     found = set()
     for result in results:
-        if result.passed:
-            continue
-        try:
-            output = result.log.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            output = result.excerpt
-        found |= {path.lstrip("./") for path in BLAMED.findall(output)}
+        if not result.passed:
+            found |= {path.lstrip("./") for path in BLAMED.findall(_output(result))}
     return sorted(path for path in found if paths.is_test_in_any_layer(path))
+
+
+def failure_fingerprint(output: str) -> str:
+    """What a failed check says went wrong, without line numbers, timings or hashes.
+
+    Only the lines naming a failure or a blamed file count, so a passing test
+    that a fix added does not make the same failure look new.
+    """
+    lines = output.splitlines()
+    picked = [line for line in lines if FAILURE_LINE.search(line) or BLAMED.search(line)]
+    normal = {" ".join(VOLATILE.sub("#", line).split()) for line in picked or lines}
+    return "\n".join(sorted(normal))
 
 
 def signature(results: list[CheckResult], blocks: list[slop.Finding]) -> str:
     """Identity of a failure, to detect a job that is not converging."""
-    parts = [r.command for r in results if not r.passed]
+    parts = [f"{r.command}:{failure_fingerprint(_output(r))}" for r in results if not r.passed]
     parts += [f"{f.rule}:{f.path}" for f in blocks]
     return hashlib.sha256("|".join(sorted(parts)).encode()).hexdigest()[:16]
 
@@ -133,7 +181,8 @@ def run(root: Path, job_id: str) -> dict:
     folder = job_mod.job_dir(root, job_id) / f"gate-{number}"
     folder.mkdir(parents=True, exist_ok=True)
     results = [
-        run_check(root, cmd, folder / f"check-{i}.log") for i, cmd in enumerate(app.checks, 1)
+        run_check(root, cmd, folder / f"check-{i}.log", app.check_timeout_minutes * 60)
+        for i, cmd in enumerate(app.checks, 1)
     ]
     findings = scan(root, job)
     report_path = folder / "gate.md"

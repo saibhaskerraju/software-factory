@@ -7,8 +7,9 @@ Every command prints one JSON object on stdout; errors exit 1 with {"error": ...
 import argparse
 import json
 from pathlib import Path
+from typing import TypeGuard
 
-from factory import config, finish, gate, git, job, lessons, new, spec, spec_store
+from factory import board, config, finish, gate, git, job, lessons, new, spec, spec_store
 
 ERRORS = (
     FileNotFoundError,
@@ -17,6 +18,7 @@ ERRORS = (
     config.ConfigError,
     git.GitError,
     new.NewAppError,
+    lessons.LessonError,
 )
 
 
@@ -36,11 +38,15 @@ def _parser() -> argparse.ArgumentParser:
     complete = sub.add_parser("complete")
     complete.add_argument("job")
     complete.add_argument("stage")
-    for name in ("block", "resume"):
+    for name in ("block", "resume", "note", "abandon"):
         cmd = sub.add_parser(name)
         cmd.add_argument("job")
         cmd.add_argument("text")
     sub.add_parser("status")
+    sub.add_parser("board").add_argument("--port", type=int, default=0)
+    wait = sub.add_parser("wait")
+    wait.add_argument("job")
+    wait.add_argument("--minutes", type=float, default=9.0)
     new_app = sub.add_parser("new")
     new_app.add_argument("spec", type=Path)
     new_app.add_argument("--owner", required=True)
@@ -52,6 +58,7 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("text")
     add.add_argument("--agents", default="")
     add.add_argument("--layers", default="")
+    lesson_sub.add_parser("seen").add_argument("id")
     lesson_sub.add_parser("list")
     return parser
 
@@ -72,6 +79,34 @@ def _spec_summary(path: Path, draft: bool = False) -> dict:
     }
 
 
+JOB_SUMMARY = (
+    "id",
+    "stage",
+    "queue",
+    "status",
+    "blocked_reason",
+    "gate_failures",
+    "review_round",
+    "branch",
+)
+
+
+def _is_job(value: object) -> TypeGuard[dict]:
+    return isinstance(value, dict) and "events" in value and "id" in value
+
+
+def compact(result: object) -> object:
+    """A job, alone or under "job", cut to the fields the orchestrator acts on.
+
+    The full record grows with every event; `factoryctl show` still prints it.
+    """
+    if _is_job(result):
+        return {key: result.get(key) for key in JOB_SUMMARY}
+    if isinstance(result, dict) and _is_job(result.get("job")):
+        return {**result, "job": compact(result["job"])}
+    return result
+
+
 def _status(root: Path) -> dict:
     keys = ("id", "title", "stage", "status", "blocked_reason", "gate_failures", "review_round")
     return {"jobs": [{key: item[key] for key in keys} for item in job.list_jobs(root)]}
@@ -80,6 +115,8 @@ def _status(root: Path) -> dict:
 def _lesson(root: Path, args: argparse.Namespace) -> dict:
     if args.lesson_command == "add":
         return lessons.add(root, args.text, _split(args.agents), _split(args.layers))
+    if args.lesson_command == "seen":
+        return lessons.seen(root, args.id)
     return {"lessons": lessons.all_lessons(root), "promote": lessons.to_promote(root)}
 
 
@@ -99,9 +136,13 @@ def dispatch(args: argparse.Namespace) -> object:
         "finish": lambda: finish.run(root, args.job),
         "block": lambda: job.block(root, args.job, args.text),
         "resume": lambda: job.resume(root, args.job, args.text),
+        "note": lambda: job.note(root, args.job, args.text),
+        "abandon": lambda: job.abandon(root, args.job, args.text),
         "reapprove": lambda: job.reapprove(root, args.job),
         "show": lambda: job.load(root, args.job),
         "status": lambda: _status(root),
+        "board": lambda: board.serve(root, args.port),
+        "wait": lambda: job.wait_for_person(root, args.job, args.minutes * 60),
         "new": lambda: {
             "app": str(new.create(args.spec, args.owner, args.workdir.resolve(), args.template))
         },
@@ -118,5 +159,9 @@ def main(argv: list[str]) -> int:
     except ERRORS as error:
         print(json.dumps({"error": str(error)}))
         return 1
-    print(json.dumps(result, indent=2, default=str))
+    if result is None:
+        return 0
+    if args.command != "show":
+        result = compact(result)
+    print(json.dumps(result, default=str, separators=(",", ":")))
     return 0

@@ -1,0 +1,50 @@
+archgram: 1
+diagram: sequence
+title: one build stage
+description: >-
+  The orchestrator asks factoryctl what to do next; factoryctl writes the
+  builder's brief to the job state and answers with the agent and its
+  prompt. The builder works: every tool call goes through the guard hook,
+  which allows it or denies it with exit 2. The builder commits and
+  replies DONE. The orchestrator then runs factoryctl complete, which reads
+  the files changed since the tests were written; with no test changed the
+  job moves to its next stage, and otherwise the step is refused.
+participants:
+  - { id: run, kind: agent, label: /factory:run, source: ../../plugin/skills/run/SKILL.md }
+  - { id: factoryctl, kind: script, label: factoryctl, source: [../../plugin/factory/cli.py, ../../plugin/factory/job.py] }
+  - { id: state, kind: storage, label: job state, source: "../../plugin/factory/job.py#JOBS_DIR = Path" }
+  - { id: builder, kind: agent, label: builder, source: ../../plugin/agents/builder.md }
+  - { id: guard, kind: check, label: guard hook, source: [../../plugin/factory/guard.py, ../../plugin/hooks/hooks.json] }
+  - { id: repo, kind: storage, label: app repo }
+messages:
+  - phase: Ask what is next
+  - { from: run, to: factoryctl, label: next <id>, source: "../../plugin/skills/run/SKILL.md#Repeat `factoryctl next <id>`" }
+  - { from: factoryctl, to: state, label: write brief, source: "../../plugin/factory/job.py#brief = write_brief(root, job, agent)" }
+  - { reply: state, label: brief path }
+  - { reply: factoryctl, label: agent · prompt }
+  - phase: Build the layer
+  - { from: run, to: builder, label: prompt, source: "../../plugin/skills/run/SKILL.md#call the Agent tool with" }
+  - { from: builder, to: guard, label: Edit · Write · Bash, source: "../../plugin/hooks/hooks.json#\"matcher\": \"Edit|Write" }
+  - alt:
+      - when: allowed
+        messages:
+          - { reply: guard, label: allow }
+      - when: else
+        messages:
+          - { reply: guard, label: exit 2, refused: true, source: "../../plugin/factory/guard.py#return 2" }
+  - { from: builder, to: repo, label: commit, source: "../../plugin/agents/builder.md#commit with a conventional message" }
+  - { reply: repo, label: new HEAD }
+  - { reply: builder, label: DONE, source: "../../plugin/agents/builder.md#reply `DONE`" }
+  - phase: Check before moving on
+  - { from: run, to: factoryctl, label: complete <id> <stage>, source: "../../plugin/skills/run/SKILL.md#run the `then` command" }
+  - { from: factoryctl, to: repo, label: changed files, source: "../../plugin/factory/job.py#git.changed_files(root, job[\"tests_commit\"])" }
+  - { reply: repo, label: file list }
+  - alt:
+      - when: no test changed
+        messages:
+          - { from: factoryctl, to: state, label: next stage, source: "../../plugin/factory/job.py#_advance(root, job)" }
+          - { reply: state, label: saved }
+          - { reply: factoryctl, label: next stage }
+      - when: else
+        messages:
+          - { reply: factoryctl, label: error, refused: true, source: "../../plugin/factory/job.py#builders may not change tests; revert" }

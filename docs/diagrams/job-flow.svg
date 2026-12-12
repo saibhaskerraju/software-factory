@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1408 862" width="1408" height="862" role="img">
+<title>From idea to pull request: the EGM, spec, approve and new-app commands, then /factory:run through plan, tests, build for each layer, gate, review and finish, with the fix loop and the stops for a person.</title>
+<defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#d5d9e6"/></pattern><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker><marker id="fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker></defs>
+<rect width="1408" height="862" rx="18" fill="#f8f9fc"/>
+<rect width="1408" height="862" rx="18" fill="url(#dots)"/>
+<rect x="40.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="40.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="104.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">plan</text>
+<text x="104.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">planner · opus</text>
+<rect x="190.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="190.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="254.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">tests</text>
+<text x="254.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">test-writer · sonnet</text>
+<polyline points="169.0,383.0 188.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="340.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="340.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="404.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">build:db</text>
+<text x="404.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">builder · sonnet</text>
+<polyline points="319.0,383.0 338.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="490.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="490.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="554.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">build:api</text>
+<text x="554.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">builder · sonnet</text>
+<polyline points="469.0,383.0 488.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="640.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="640.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="704.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">build:web</text>
+<text x="704.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">builder · sonnet</text>
+<polyline points="619.0,383.0 638.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="790.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+<rect x="790.0" y="350.0" width="128.0" height="6" rx="3" fill="#14b8a6"/>
+<text x="854.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">gate</text>
+<text x="854.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">factoryctl · no model</text>
+<polyline points="769.0,383.0 788.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="940.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="940.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="1004.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">review</text>
+<text x="1004.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">3 reviewers · opus/sonnet</text>
+<polyline points="919.0,383.0 938.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="1090.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+<rect x="1090.0" y="350.0" width="128.0" height="6" rx="3" fill="#14b8a6"/>
+<text x="1154.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">finish</text>
+<text x="1154.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">factoryctl · no model</text>
+<polyline points="1069.0,383.0 1088.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<text x="40.0" y="134.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#0f172a" font-weight="700">Before the job: type each command in a Claude Code session</text>
+<text x="508.0" y="134.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#475569">(this repo for a new app, the app&#x27;s repo for a feature)</text>
+<rect x="40.0" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="40.0" y="150" width="196.3" height="6" rx="3" fill="#6366f1"/>
+<text x="52.0" y="178.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">1 · shape the idea</text>
+<rect x="50.0" y="188" width="176.3" height="44" rx="6" fill="#1e293b"/>
+<text x="52.0" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">→ concepts_brief.md</text>
+<text x="58.0" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/egm:egm-brainstorm</text>
+<text x="58.0" y="222.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">&lt;idea&gt;</text>
+<rect x="266.3" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="266.3" y="150" width="196.3" height="6" rx="3" fill="#6366f1"/>
+<text x="278.3" y="178.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">2 · write the design</text>
+<rect x="276.3" y="188" width="176.3" height="27" rx="6" fill="#1e293b"/>
+<text x="278.3" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">→ the design doc</text>
+<text x="284.3" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/egm:egm-draft</text>
+<polyline points="237.3,205.0 264.3,205.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="492.7" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="492.7" y="150" width="196.3" height="6" rx="3" fill="#6366f1"/>
+<text x="504.7" y="178.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">3 · review it</text>
+<rect x="502.7" y="188" width="176.3" height="44" rx="6" fill="#1e293b"/>
+<text x="504.7" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">until no blocking findings</text>
+<text x="510.7" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/egm:egm-review &lt;doc&gt;</text>
+<text x="510.7" y="222.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/egm:egm-resolve</text>
+<polyline points="463.7,205.0 490.7,205.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="719.0" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="719.0" y="150" width="196.3" height="6" rx="3" fill="#6366f1"/>
+<text x="731.0" y="178.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">4 · make the spec</text>
+<rect x="729.0" y="188" width="176.3" height="44" rx="6" fill="#1e293b"/>
+<text x="731.0" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">→ spec.md · status: draft</text>
+<text x="737.0" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/factory:spec</text>
+<text x="737.0" y="222.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">&lt;design doc&gt;</text>
+<polyline points="690.0,205.0 717.0,205.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="945.3" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<rect x="945.3" y="150" width="196.3" height="6" rx="3" fill="#f59e0b"/>
+<text x="957.3" y="178.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">5 · approve it yourself</text>
+<rect x="955.3" y="188" width="176.3" height="44" rx="6" fill="#1e293b"/>
+<text x="957.3" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">Claude can&#x27;t write this</text>
+<text x="963.3" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">status: approved</text>
+<text x="963.3" y="222.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">git commit</text>
+<polyline points="916.3,205.0 943.3,205.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<rect x="1171.7" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+<rect x="1171.7" y="150" width="196.3" height="6" rx="3" fill="#14b8a6"/>
+<text x="1183.7" y="178.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">6 · new app only</text>
+<rect x="1181.7" y="188" width="176.3" height="44" rx="6" fill="#1e293b"/>
+<text x="1183.7" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">→ repo · docs/specs/&lt;id&gt;/</text>
+<text x="1189.7" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/factory:new</text>
+<text x="1189.7" y="222.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">inbox/&lt;app&gt;/&lt;id&gt;/spec.md</text>
+<polyline points="1142.7,205.0 1169.7,205.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<polyline points="1269.8,260.0 1269.8,298.0 104.0,298.0 104.0,348.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<line x1="1043.5" y1="260" x2="1043.5" y2="298" stroke="#475569" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="1035.5" y="282.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#475569" text-anchor="end">existing app: skip 6</text>
+<text x="1277.8" y="282.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#475569">in the new repo</text>
+<rect x="126.0" y="285" width="72" height="26" rx="6" fill="#ffffff" stroke="#475569"/>
+<text x="136.0" y="303.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" font-weight="700">7 · build</text>
+<rect x="204.0" y="285.0" width="306.2" height="25.0" rx="6" fill="#1e293b"/>
+<text x="212.0" y="301.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ffffff" mono="1">/factory:run docs/specs/&lt;id&gt;/spec.md</text>
+<rect x="1240.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<rect x="1240.0" y="350.0" width="128.0" height="6" rx="3" fill="#f59e0b"/>
+<text x="1304.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">pull request</text>
+<text x="1304.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">git push · gh pr create</text>
+<polyline points="1219.0,383.0 1238.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<text x="1240.0" y="440.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#d97706" font-weight="700">8 · you review</text>
+<text x="1240.0" y="458.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#d97706" font-weight="700">and merge it</text>
+<rect x="1090.0" y="540.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="1090.0" y="540.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="1154.0" y="570.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">retro</text>
+<text x="1154.0" y="590.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">retro · haiku</text>
+<polyline points="1154.0,416.0 1154.0,538.0" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#head)"/>
+<text x="1162.0" y="494.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#475569">if fixes</text>
+<text x="1162.0" y="510.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#475569">or a person</text>
+<line x1="872.0" y1="416.0" x2="872.0" y2="466.0" stroke="#dc2626" stroke-width="2"/>
+<polyline points="1004.0,416.0 1004.0,466.0 729.6,466.0 729.6,538.0" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#fail)"/>
+<text x="1012.0" y="442.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#dc2626">a reviewer fails</text>
+<text x="880.0" y="442.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#dc2626">a check or scan fails</text>
+<polyline points="729.6,466.0 554.0,466.0 554.0,538.0" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#fail)"/>
+<text x="562.0" y="486.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#dc2626">first, if a test is at fault</text>
+<rect x="490.0" y="540.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="490.0" y="540.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="554.0" y="570.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">fix-tests</text>
+<text x="554.0" y="590.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">test-writer · sonnet</text>
+<rect x="640.0" y="540.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="640.0" y="540.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
+<text x="704.0" y="570.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">fix</text>
+<text x="704.0" y="590.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">builder · sonnet</text>
+<polyline points="619.0,573.0 638.0,573.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
+<polyline points="769.0,573.0 836.0,573.0 836.0,418.0" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#ok)"/>
+<text x="778.0" y="593.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#0f766e">back through the gate</text>
+<rect x="40" y="660" width="1328" height="166" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+<rect x="40" y="660" width="8" height="166" rx="4" fill="#f59e0b"/>
+<text x="64.0" y="690.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">Blocked: the job waits for you</text>
+<text x="340.0" y="690.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#475569" mono="1">/factory:resume &lt;id&gt; &lt;answer&gt;, then /factory:run &lt;id&gt;</text>
+<text x="64.0" y="718.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• an agent replies BLOCKED, or factoryctl refuses its work twice</text>
+<text x="64.0" y="740.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the gate fails the same way twice in a row, or 5 times</text>
+<text x="64.0" y="762.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• reviews still fail after 3 rounds</text>
+<text x="64.0" y="784.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the spec changes after approval: factoryctl reapprove restarts at plan</text>
+<text x="64.0" y="806.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• any time: /factory:status lists the jobs here and what each one waits for</text>
+<text x="40.0" y="52.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" fill="#0f172a" font-weight="800">From idea to pull request</text>
+<text x="40.0" y="80.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#475569">You type steps 1-7. In step 7 factoryctl decides every move; an agent&#x27;s stage moves on only after factoryctl complete accepts its work.</text>
+<rect x="1108" y="29" width="14" height="14" rx="3" fill="#6366f1"/>
+<text x="1130.0" y="40.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">agent · a model call</text>
+<rect x="1108" y="53" width="14" height="14" rx="3" fill="#14b8a6"/>
+<text x="1130.0" y="64.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">factory code · decides, no model</text>
+<rect x="1108" y="77" width="14" height="14" rx="3" fill="#f59e0b"/>
+<text x="1130.0" y="88.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">you · approve, answer, merge</text>
+</svg>

@@ -3,6 +3,7 @@ name: resume
 description: Answer a blocked factory job and continue it. Use when the user says /factory:resume <id> <answer>.
 argument-hint: <job id> <answer for the agents>
 disable-model-invocation: true
+model: haiku
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Read
 ---
 

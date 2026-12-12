@@ -245,3 +245,105 @@ def test_job_files_stay_out_of_git(app_repo: Path) -> None:
     start(app_repo)
     assert git(app_repo, "status", "--porcelain", "--ignored").count(".factory") == 1
     assert git(app_repo, "status", "--porcelain") == ""
+
+
+def test_tests_from_an_earlier_spec_do_not_cover_this_one(app_repo: Path) -> None:
+    commit_file(app_repo, "backend/tests/test_old.py", "def test_ac1(): ...\ndef test_ac2(): ...\n")
+    start(app_repo)
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    with pytest.raises(job.JobError, match="no test this job added names these criteria: AC1"):
+        job.complete(app_repo, "0001-todo-list", "tests")
+
+
+def test_the_pull_request_lists_only_this_jobs_tests(app_repo: Path) -> None:
+    commit_file(app_repo, "backend/tests/test_old.py", "def test_ac1(): ...\n")
+    run_to_gate(app_repo)
+    coverage = job.criteria_tests(app_repo, job.load(app_repo, "0001-todo-list"))
+    assert coverage == {
+        "AC1": ["backend/tests/test_todos.py"],
+        "AC2": ["backend/tests/test_todos.py"],
+    }
+
+
+def to_build(root: Path) -> None:
+    start(root)
+    commit_file(root, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(root, "0001-todo-list", "plan")
+    commit_file(root, "backend/tests/test_todos.py", TESTS)
+    job.complete(root, "0001-todo-list", "tests")
+
+
+def test_a_build_stage_may_not_change_another_layer(app_repo: Path) -> None:
+    to_build(app_repo)
+    commit_file(app_repo, "frontend/app/page.tsx", "export default 1\n")
+    with pytest.raises(job.JobError, match="build:db may only change the db layer.*frontend"):
+        job.complete(app_repo, "0001-todo-list", "build:db")
+
+
+def test_a_build_stage_may_regenerate_the_api_client(app_repo: Path) -> None:
+    to_build(app_repo)
+    commit_file(app_repo, "db/migrations/V002__todo.sql", "x\n")
+    job.complete(app_repo, "0001-todo-list", "build:db")
+    commit_file(app_repo, "backend/app/todos.py", "x\n")
+    commit_file(app_repo, "frontend/lib/api/schema.d.ts", "export {}\n")
+    assert job.complete(app_repo, "0001-todo-list", "build:api")["stage"] == "build:web"
+
+
+def test_only_the_last_line_is_the_verdict() -> None:
+    assert job.verdict_of("# Review\nUse 'Verdict: pass' when...\n\nVerdict: fail\n\n") == "fail"
+    assert job.verdict_of("# Review\nVerdict: pass\n## Notes\nlooks fine\n") is None
+    assert job.verdict_of("Verdict: FAIL-TESTS") == "fail-tests"
+
+
+def test_a_second_review_reads_the_fix_not_the_whole_job(app_repo: Path) -> None:
+    run_to_gate(app_repo)
+    gate.run(app_repo, "0001-todo-list")
+    first = job.next_action(app_repo, "0001-todo-list")
+    brief = app_repo / ".factory/jobs/0001-todo-list/brief-code-reviewer.md"
+    assert first["round"] == 1 and "Since your last review" not in brief.read_text()
+    for reviewer in ("code-reviewer", "security-reviewer", "ui-reviewer"):
+        write_review(app_repo, reviewer, "fail" if reviewer == "code-reviewer" else "pass")
+    reviewed = git(app_repo, "rev-parse", "HEAD").strip()
+    job.complete(app_repo, "0001-todo-list", "review")
+    commit_file(app_repo, "backend/app/todos.py", "fixed\n")
+    job.complete(app_repo, "0001-todo-list", "fix")
+    gate.run(app_repo, "0001-todo-list")
+    assert job.next_action(app_repo, "0001-todo-list")["round"] == 2
+    text = brief.read_text()
+    assert "## Since your last review" in text
+    assert f"git diff {reviewed}..HEAD" in text and "code-reviewer-r1.md" in text
+
+
+def test_a_note_reaches_the_next_agent(app_repo: Path) -> None:
+    start(app_repo)
+    job.note(app_repo, "0001-todo-list", "Keep the list sorted by due date.")
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    job.next_action(app_repo, "0001-todo-list")
+    brief = (app_repo / ".factory/jobs/0001-todo-list/brief-test-writer.md").read_text()
+    assert "(tests) Keep the list sorted by due date." in brief
+
+
+def test_an_abandoned_job_stops_for_good(app_repo: Path) -> None:
+    start(app_repo)
+    job.abandon(app_repo, "0001-todo-list", "wrong idea")
+    assert job.next_action(app_repo, "0001-todo-list") == {
+        "action": "abandoned",
+        "job": "0001-todo-list",
+        "reason": "wrong idea",
+    }
+    with pytest.raises(job.JobError, match="abandoned"):
+        job.note(app_repo, "0001-todo-list", "too late")
+
+
+def test_approve_plan_stops_the_job_after_the_plan(app_repo: Path) -> None:
+    settings = json.loads((app_repo / "factory.json").read_text())
+    settings.setdefault("factory", {})["approve_plan"] = True
+    commit_file(app_repo, "factory.json", json.dumps(settings))
+    start(app_repo)
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    after = job.complete(app_repo, "0001-todo-list", "plan")
+    assert after["status"] == "blocked" and "plan is ready" in after["blocked_reason"]
+    resumed = job.resume(app_repo, "0001-todo-list", "approved; keep it small")
+    assert (resumed["status"], resumed["stage"]) == ("running", "tests")
