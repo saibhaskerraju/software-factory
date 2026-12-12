@@ -321,7 +321,19 @@ def _complete_review(root: Path, job: dict) -> dict:
 
 
 def _advance(root: Path, job: dict) -> None:
+    _spend_notes(job)
     _goto(root, job, job["queue"])
+
+
+def _spend_notes(job: dict) -> None:
+    """Spend the answers that unblocked this stage; it is done, so they are history.
+
+    Only a completing stage spends them, so a rewind before the stage runs again
+    leaves the answer standing.
+    """
+    for note in job["notes"]:
+        if isinstance(note, dict) and note["stage"] == job["stage"]:
+            note["spent"] = True
 
 
 def _goto(root: Path, job: dict, stages: list[str]) -> None:
@@ -345,13 +357,27 @@ def block(root: Path, job_id: str, reason: str) -> dict:
     return job
 
 
+def note_text(note: object) -> str:
+    """An answer's text. A note from an older job file is a plain string."""
+    return note["text"] if isinstance(note, dict) else str(note)
+
+
+def note_stage(note: object) -> str:
+    """The stage an answer unblocked, or "earlier" for a note from an older job file."""
+    return note["stage"] if isinstance(note, dict) else "earlier"
+
+
+def _spent(note: object) -> bool:
+    return bool(note["spent"]) if isinstance(note, dict) else False
+
+
 def resume(root: Path, job_id: str, note: str) -> dict:
     """A person answered; record the answer for the next agent and continue."""
     job = load(root, job_id)
     if job["status"] != "blocked":
         raise JobError("job is not blocked")
     job["status"], job["blocked_reason"] = "running", None
-    job["notes"].append(note)
+    job["notes"].append({"text": note, "stage": job["stage"], "spent": False})
     if job["stage"] == "gate":
         job["gate_failures"], job["last_gate_signature"] = 0, None
     _event(job, "resumed", note)
@@ -413,8 +439,13 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
         lines += ["", "## Fix these findings", *[f"- {p}" for p in job["fix_inputs"]]]
     if job["flags"] and job["stage"] == "review":
         lines += ["", "## Gate flags to answer", *[f"- {f}" for f in job["flags"]]]
-    if job["notes"]:
-        lines += ["", "## Answers from a person", *[f"- {n}" for n in job["notes"]]]
+    open_notes = [n for n in job["notes"] if not _spent(n)]
+    if open_notes:
+        lines += [
+            "",
+            "## Answers from a person",
+            *[f"- ({note_stage(n)}) {note_text(n)}" for n in open_notes],
+        ]
     found = lessons.for_agent(root, agent, tuple(job["layers"]))
     if found:
         lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
