@@ -71,7 +71,7 @@ def pr_body(root: Path, job: dict) -> str:
         lines += [
             "",
             "### Decisions made by a person during the job",
-            *[f"- {n}" for n in job["notes"]],
+            *[f"- ({job_mod.note_stage(n)}) {job_mod.note_text(n)}" for n in job["notes"]],
         ]
     lines += ["", f"Files changed: {len(git.changed_files(root, job['base']))}"]
     return "\n".join(lines) + "\n"

@@ -94,3 +94,79 @@ def test_claude_never_approves_a_spec(tmp_path: Path, folder: str) -> None:
     ):
         found = {"tool_name": "Write", "tool_input": tool_input, "cwd": str(tmp_path)}
         assert "person's edit" in (guard.decide(found) or "")
+
+
+def shell(root: Path, command: str, agent: str | None = None) -> dict:
+    found = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(root)}
+    if agent:
+        found["agent_type"] = agent
+    return found
+
+
+@pytest.mark.parametrize(
+    ("command", "agent", "denied"),
+    [
+        ("echo x > factory.json", "factory:builder", True),
+        ("sed -i 's/a/b/' backend/app/telemetry.py", "factory:builder", True),
+        ("cat backend/tests/test_x.py", "factory:builder", False),
+        ("printf 'x' >> backend/tests/test_x.py", "factory:builder", True),
+        ("tee docs/specs/0001-x/spec.md", "factory:builder", True),
+        ("rm -rf docs/specs/0001-x", "factory:builder", True),
+        ("cat frontend/.env.local", "factory:builder", True),
+        ("python - <<'EOF'\nopen('backend/tests/test_x.py', 'w')\nEOF", "factory:builder", True),
+        ("npm test -- frontend/app/x.test.tsx", "factory:builder", False),
+        ("mv backend/app/a.py backend/app/b.py", "factory:builder", False),
+        ("echo x > backend/app/a.py", "factory:planner", True),
+        ("echo x > docs/plans/0001-x.md", "factory:planner", False),
+    ],
+)
+def test_shell_writes_obey_the_same_rules(
+    app_repo: Path, command: str, agent: str, denied: bool
+) -> None:
+    assert (guard.decide(shell(app_repo, command, agent)) is not None) is denied
+
+
+def test_an_agent_may_not_approve_a_spec_through_the_shell(app_repo: Path) -> None:
+    command = "sed -i 's/status: draft/status: approved/' docs/specs/0001-x/spec.md"
+    assert "person's edit" in (guard.decide(shell(app_repo, command, "factory:builder")) or "")
+
+
+def test_a_person_may_approve_a_draft_spec_through_the_shell(app_repo: Path) -> None:
+    path = draft_spec(app_repo)
+    assert guard.decide(shell(app_repo, f"sed -i 's/draft/approved/' {path}")) is None
+
+
+def running_job(root: Path, stage: str) -> None:
+    state = root / ".factory/jobs/0001-x/job.json"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"id": "0001-x", "stage": stage, "status": "running"}))
+
+
+@pytest.mark.parametrize(
+    ("stage", "asked"),
+    [("build:api", True), ("fix", True), ("tests", False), ("fix-tests", False)],
+)
+def test_an_unidentified_test_edit_is_put_to_a_person(
+    app_repo: Path, stage: str, asked: bool
+) -> None:
+    running_job(app_repo, stage)
+    found = event(app_repo, "Edit", "backend/tests/test_x.py")
+    assert (guard.question_for(found) is not None) is asked
+
+
+def test_no_question_without_a_running_job(app_repo: Path) -> None:
+    assert guard.question_for(event(app_repo, "Edit", "backend/tests/test_x.py")) is None
+
+
+def test_an_identified_agent_is_denied_not_asked(app_repo: Path) -> None:
+    running_job(app_repo, "build:api")
+    found = event(app_repo, "Edit", "backend/tests/test_x.py", "factory:builder")
+    assert guard.question_for(found) is None and guard.decide(found) is not None
+
+
+def test_main_asks_with_json_on_stdout(app_repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    running_job(app_repo, "build:api")
+    code = guard.main(json.dumps(event(app_repo, "Edit", "backend/tests/test_x.py")))
+    reply = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert reply["hookSpecificOutput"]["permissionDecision"] == "ask"

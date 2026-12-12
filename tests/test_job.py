@@ -191,6 +191,56 @@ def test_resume_records_the_answer_for_later_briefs(app_repo: Path) -> None:
     )
 
 
+def test_an_answer_is_spent_once_its_stage_completes(app_repo: Path) -> None:
+    """The deadlock this prevents: an answer that unblocked a stage kept being
+    presented as outstanding work on every later pass, until an agent refused it."""
+    start(app_repo)
+    job.block(app_repo, "0001-todo-list", "BLOCKED: which sort order?")
+    job.resume(app_repo, "0001-todo-list", "Newest first.")
+    brief = app_repo / ".factory/jobs/0001-todo-list/brief-planner.md"
+
+    job.next_action(app_repo, "0001-todo-list")
+    assert "(plan) Newest first." in brief.read_text()
+
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    job.reapprove(app_repo, "0001-todo-list")
+    job.next_action(app_repo, "0001-todo-list")
+    assert "Newest first." not in brief.read_text()
+
+
+def test_an_answer_survives_a_rewind_before_its_stage_runs(app_repo: Path) -> None:
+    start(app_repo)
+    job.block(app_repo, "0001-todo-list", "BLOCKED: which sort order?")
+    job.resume(app_repo, "0001-todo-list", "Newest first.")
+    job.reapprove(app_repo, "0001-todo-list")
+    job.next_action(app_repo, "0001-todo-list")
+    assert (
+        "Newest first." in (app_repo / ".factory/jobs/0001-todo-list/brief-planner.md").read_text()
+    )
+
+
+def test_the_pull_request_body_keeps_every_answer(app_repo: Path) -> None:
+    start(app_repo)
+    job.block(app_repo, "0001-todo-list", "BLOCKED: which sort order?")
+    job.resume(app_repo, "0001-todo-list", "Newest first.")
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    loaded = job.load(app_repo, "0001-todo-list")
+    assert [job.note_text(n) for n in loaded["notes"]] == ["Newest first."]
+    assert job.note_stage(loaded["notes"][0]) == "plan"
+
+
+def test_a_note_from_an_older_job_file_still_renders(app_repo: Path) -> None:
+    start(app_repo)
+    loaded = job.load(app_repo, "0001-todo-list")
+    loaded["notes"] = ["a plain string, written before notes carried a stage"]
+    job.save(app_repo, loaded)
+    job.next_action(app_repo, "0001-todo-list")
+    brief = (app_repo / ".factory/jobs/0001-todo-list/brief-planner.md").read_text()
+    assert "(earlier) a plain string" in brief
+
+
 def test_job_files_stay_out_of_git(app_repo: Path) -> None:
     start(app_repo)
     assert git(app_repo, "status", "--porcelain", "--ignored").count(".factory") == 1

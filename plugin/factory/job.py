@@ -91,7 +91,7 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
     return {
         "id": spec.id,
         "title": spec.title,
-        "spec": str(spec.path.relative_to(root)),
+        "spec": spec.path.relative_to(root).as_posix(),
         "fingerprint": spec.fingerprint,
         "layers": list(spec.layers),
         "criteria": list(spec.criteria),
@@ -310,7 +310,7 @@ def _complete_review(root: Path, job: dict) -> dict:
         )
         save(root, job)
         return job
-    job["fix_inputs"] = [str(review_path(job, r)) for r in failed]
+    job["fix_inputs"] = [review_path(job, r).as_posix() for r in failed]
     job["review_round"] += 1
     fix = ["fix-tests"] if "fail-tests" in verdicts.values() else []
     _goto(root, job, [*fix, "fix", "gate", "review", "finish"])
@@ -321,7 +321,19 @@ def _complete_review(root: Path, job: dict) -> dict:
 
 
 def _advance(root: Path, job: dict) -> None:
+    _spend_notes(job)
     _goto(root, job, job["queue"])
+
+
+def _spend_notes(job: dict) -> None:
+    """Spend the answers that unblocked this stage; it is done, so they are history.
+
+    Only a completing stage spends them, so a rewind before the stage runs again
+    leaves the answer standing.
+    """
+    for note in job["notes"]:
+        if isinstance(note, dict) and note["stage"] == job["stage"]:
+            note["spent"] = True
 
 
 def _goto(root: Path, job: dict, stages: list[str]) -> None:
@@ -345,13 +357,27 @@ def block(root: Path, job_id: str, reason: str) -> dict:
     return job
 
 
+def note_text(note: object) -> str:
+    """An answer's text. A note from an older job file is a plain string."""
+    return note["text"] if isinstance(note, dict) else str(note)
+
+
+def note_stage(note: object) -> str:
+    """The stage an answer unblocked, or "earlier" for a note from an older job file."""
+    return note["stage"] if isinstance(note, dict) else "earlier"
+
+
+def _spent(note: object) -> bool:
+    return bool(note["spent"]) if isinstance(note, dict) else False
+
+
 def resume(root: Path, job_id: str, note: str) -> dict:
     """A person answered; record the answer for the next agent and continue."""
     job = load(root, job_id)
     if job["status"] != "blocked":
         raise JobError("job is not blocked")
     job["status"], job["blocked_reason"] = "running", None
-    job["notes"].append(note)
+    job["notes"].append({"text": note, "stage": job["stage"], "spent": False})
     if job["stage"] == "gate":
         job["gate_failures"], job["last_gate_signature"] = 0, None
     _event(job, "resumed", note)
@@ -380,6 +406,11 @@ def reapprove(root: Path, job_id: str) -> dict:
 # ---------------------------------------------------------------------------- brief
 
 
+def _posix(path: Path | str) -> str:
+    """A repo-relative path as agents and reports should see it, on any host."""
+    return str(path).replace("\\", "/")
+
+
 def write_brief(root: Path, job: dict, agent: str) -> Path:
     """The single file an agent reads first: what to do, inputs, lessons."""
     lines = [
@@ -387,8 +418,8 @@ def write_brief(root: Path, job: dict, agent: str) -> Path:
         "",
         f"- Stage: {job['stage']}"
         + (f" (review round {job['review_round']})" if job["stage"] == "review" else ""),
-        f"- Spec (approved, read-only): {job['spec']}",
-        f"- Plan: {plan_path(job['id'])}",
+        f"- Spec (approved, read-only): {_posix(job['spec'])}",
+        f"- Plan: {_posix(plan_path(job['id']))}",
         f"- Layers: {', '.join(job['layers'])}",
         f"- Acceptance criteria: {', '.join(job['criteria'])}",
         f"- Branch: {job['branch']} (base {job['base'][:12]})",
@@ -410,11 +441,17 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     """Findings to fix, gate flags, a person's answers and lessons, when there are any."""
     lines: list[str] = []
     if job["fix_inputs"] and job["stage"] in ("fix", "fix-tests"):
-        lines += ["", "## Fix these findings", *[f"- {p}" for p in job["fix_inputs"]]]
+        findings = [f"- {_posix(p)}" for p in job["fix_inputs"]]
+        lines += ["", "## Fix these findings", *findings]
     if job["flags"] and job["stage"] == "review":
         lines += ["", "## Gate flags to answer", *[f"- {f}" for f in job["flags"]]]
-    if job["notes"]:
-        lines += ["", "## Answers from a person", *[f"- {n}" for n in job["notes"]]]
+    open_notes = [n for n in job["notes"] if not _spent(n)]
+    if open_notes:
+        lines += [
+            "",
+            "## Answers from a person",
+            *[f"- ({note_stage(n)}) {note_text(n)}" for n in open_notes],
+        ]
     found = lessons.for_agent(root, agent, tuple(job["layers"]))
     if found:
         lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
@@ -425,8 +462,8 @@ STAGE_TASKS = {
     "plan": "Write the plan for this spec to the plan path, then commit it.",
     "tests": "Write failing tests for every acceptance criterion as the plan maps them, "
     "then commit them. Change only test files.",
-    "fix-tests": "Fix the tests the reviewers found wrong or missing, then commit. "
-    "Change only test files.",
+    "fix-tests": "Fix the tests the gate or the reviewers found wrong or missing, "
+    "then commit. Change only test files. Commit nothing if every test is right.",
     "build": "Implement the plan's tasks for the '{layer}' layer until that layer's tests "
     "pass, then commit. Never change tests.",
     "fix": "Fix every finding listed below, then commit. Never change tests.",

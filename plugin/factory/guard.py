@@ -2,6 +2,16 @@
 
 Active only inside an app repo (one with factory.json). The job checks and the
 gate catch the same things after the fact; this stops them before they happen.
+
+`Bash` is matched as well as the write tools, because an agent that writes
+through a redirect, `sed -i` or a heredoc would otherwise escape every rule
+here. A shell command cannot be parsed exactly, so the test is coarse: a
+command counts as a write when it contains anything write-shaped, and then
+every path-like token in it is checked. Reads are checked too, for secrets.
+
+An edit with no `agent_type` comes from the main session, which is a person's
+to make. Those are not denied; where the running job says the file should not
+be changing, the hook asks the person to confirm instead.
 """
 
 import fnmatch
@@ -14,6 +24,7 @@ from factory import paths
 
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 APPROVAL = re.compile(r"^status:\s*approved\b", re.MULTILINE | re.IGNORECASE)
+APPROVAL_ANYWHERE = re.compile(r"status:\s*approved\b", re.IGNORECASE)
 DRAFT_STATUS = re.compile(r"^status:\s*draft\b", re.MULTILINE | re.IGNORECASE)
 SPEC_FILE = "docs/specs/*/spec.md"
 JOB_STATE = ".factory/jobs/*/job.json"
@@ -24,6 +35,15 @@ ONLY_WRITES = {
     **{reviewer: (".factory/jobs/*/reviews/*",) for reviewer in REVIEWERS},
     "retro": (),
 }
+# Anything in a shell command that could create, change or remove a file.
+WRITE_SHAPED = re.compile(
+    r">|\btee\b|\bsed\b[^|;&]*\s-[a-zA-Z]*i|\bcp\b|\bmv\b|\brm\b|\bdd\b|\btruncate\b"
+    r"|\binstall\b|\bpatch\b|\bgit\s+(apply|checkout|restore|clean)\b"
+    r"|\bopen\([^)]*[\"'][wa]"
+)
+PATH_TOKEN = re.compile(r"[\w.@~-]*/[\w./@~*?-]*|[\w@~-]+\.[\w]+")
+# Stages whose own work is writing tests; anywhere else a test must stay put.
+TEST_STAGES = ("tests", "fix-tests")
 
 
 def app_root(start: Path) -> Path | None:
@@ -47,10 +67,49 @@ def new_text(tool_input: dict) -> str:
     return "\n".join(parts)
 
 
-def approves_a_spec(tool: str, target: str, tool_input: dict) -> bool:
+def bash_paths(command: str) -> list[str]:
+    """Every path-like token in a shell command."""
+    found = {token.strip("'\"") for token in PATH_TOKEN.findall(command)}
+    return sorted(token for token in found if token.strip("./"))
+
+
+def targets(event: dict) -> tuple[list[str], bool]:
+    """The paths this tool call touches, and whether it would write them."""
+    tool = event.get("tool_name", "")
+    tool_input = event.get("tool_input") or {}
+    if tool == "Bash":
+        command = tool_input.get("command") or ""
+        return bash_paths(command), WRITE_SHAPED.search(command) is not None
+    target = tool_input.get("file_path") or tool_input.get("notebook_path")
+    return ([target] if target else []), tool in WRITE_TOOLS
+
+
+def inside(candidates: list[str], cwd: Path, root: Path) -> list[str]:
+    """The candidates that sit within the app, as app-relative posix paths."""
+    found = []
+    for candidate in candidates:
+        try:
+            absolute = (cwd / candidate).resolve()
+        except (OSError, ValueError):
+            continue
+        if absolute.is_relative_to(root):
+            found.append(absolute.relative_to(root).as_posix())
+    return found
+
+
+def approves_a_spec(event: dict, agent: str) -> bool:
     """True when Claude would write 'status: approved' into a spec: only a person approves."""
+    tool = event.get("tool_name", "")
+    tool_input = event.get("tool_input") or {}
+    if tool == "Bash":
+        command = tool_input.get("command") or ""
+        return (
+            bool(agent) and "spec.md" in command and APPROVAL_ANYWHERE.search(command) is not None
+        )
+    target = tool_input.get("file_path") or tool_input.get("notebook_path")
     return (
         tool in WRITE_TOOLS
+        and target is not None
         and Path(target).name == "spec.md"
         and APPROVAL.search(new_text(tool_input)) is not None
     )
@@ -66,11 +125,24 @@ def is_draft_spec(root: Path, path: str) -> bool:
     )
 
 
-def reason_to_deny(tool: str, path: str, agent: str, draft_spec: bool = False) -> str | None:
+def active_stage(root: Path) -> str:
+    """The stage of the one running job in this app, or '' when that is not clear."""
+    stages = []
+    for state in (root / ".factory" / "jobs").glob("*/job.json"):
+        try:
+            job = json.loads(state.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if job.get("status") == "running":
+            stages.append(job.get("stage") or "")
+    return stages[0] if len(stages) == 1 else ""
+
+
+def reason_to_deny(path: str, agent: str, write: bool, draft_spec: bool = False) -> str | None:
     """Why this tool call must not happen, or None when it may."""
     if paths.matches(path, paths.SECRET_GLOBS):
         return f"{path} holds local secrets; no agent reads or writes it"
-    if tool not in WRITE_TOOLS or (draft_spec and agent == ""):
+    if not write or (draft_spec and agent == ""):
         return None
     if paths.matches(path, paths.LOCKED_GLOBS) or fnmatch.fnmatch(path, JOB_STATE):
         return f"{path} is locked: specs, factory.json, job state and telemetry never change here"
@@ -84,27 +156,65 @@ def reason_to_deny(tool: str, path: str, agent: str, draft_spec: bool = False) -
 
 def decide(event: dict) -> str | None:
     """The denial reason for a hook event, or None to allow it."""
-    tool_input = event.get("tool_input") or {}
-    target = tool_input.get("file_path") or tool_input.get("notebook_path")
-    tool = event.get("tool_name", "")
-    if target and approves_a_spec(tool, target, tool_input):
+    agent = agent_name(event.get("agent_type"))
+    if approves_a_spec(event, agent):
         return "approving a spec is a person's edit: set 'status: approved' yourself"
     cwd = Path(event.get("cwd") or ".")
     root = app_root(cwd.resolve())
-    if not target or root is None:
+    if root is None:
         return None
-    absolute = (cwd / target).resolve()
-    if not absolute.is_relative_to(root.resolve()):
+    candidates, write = targets(event)
+    for path in inside(candidates, cwd, root.resolve()):
+        reason = reason_to_deny(path, agent, write, is_draft_spec(root.resolve(), path))
+        if reason is not None:
+            return reason
+    return None
+
+
+def question_for(event: dict) -> str | None:
+    """Why an unidentified writer's edit needs a person's word, or None to allow it."""
+    if agent_name(event.get("agent_type")):
         return None
-    relative = absolute.relative_to(root.resolve()).as_posix()
-    agent = agent_name(event.get("agent_type"))
-    return reason_to_deny(tool, relative, agent, is_draft_spec(root.resolve(), relative))
+    cwd = Path(event.get("cwd") or ".")
+    root = app_root(cwd.resolve())
+    if root is None:
+        return None
+    stage = active_stage(root.resolve())
+    if not stage or stage in TEST_STAGES:
+        return None
+    candidates, write = targets(event)
+    if not write:
+        return None
+    for path in inside(candidates, cwd, root.resolve()):
+        if paths.is_test(path):
+            return (
+                f"{path} is a test and this job is at {stage}, where tests do not change. "
+                "Confirm only if you are the person making this edit"
+            )
+    return None
+
+
+def ask(question: str) -> str:
+    """The hook's JSON reply that puts a tool call to the person."""
+    return json.dumps(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "ask",
+                "permissionDecisionReason": f"factory guard: {question}",
+            }
+        }
+    )
 
 
 def main(raw: str) -> int:
     """Read the hook event; print the reason and return 2 to block, else 0."""
-    reason = decide(json.loads(raw))
-    if reason is None:
-        return 0
-    print(f"factory guard: {reason}", file=sys.stderr)
-    return 2
+    event = json.loads(raw)
+    reason = decide(event)
+    if reason is not None:
+        print(f"factory guard: {reason}", file=sys.stderr)
+        return 2
+    question = question_for(event)
+    if question is not None:
+        print(ask(question))
+    return 0
