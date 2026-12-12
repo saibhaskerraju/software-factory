@@ -48,6 +48,12 @@ def _excerpt(output: str) -> str:
     )
 
 
+def reapproved_spec(job: dict) -> str:
+    """This job's spec folder, once a person has reapproved the spec; else ''."""
+    reapproved = any(event["event"] == "reapproved" for event in job["events"])
+    return f"docs/specs/{job['id']}/" if reapproved else ""
+
+
 def scan(root: Path, job: dict) -> list[slop.Finding]:
     """Slop findings for the whole job diff, plus test edits after the test stage."""
     base = job["base"]
@@ -55,6 +61,7 @@ def scan(root: Path, job: dict) -> list[slop.Finding]:
         git.diff(root, base),
         git.changed_files(root, base, "ACMR"),
         git.changed_files(root, base, "D"),
+        reapproved_spec(job),
     )
     if job["tests_commit"]:
         findings += slop.tests_changed_after(git.changed_files(root, job["tests_commit"]))

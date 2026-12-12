@@ -59,3 +59,10 @@ def test_long_output_is_cut_in_the_middle() -> None:
     text = "\n".join(str(n) for n in range(500))
     excerpt = gate._excerpt(text)
     assert excerpt.startswith("0\n") and excerpt.endswith("499") and "omitted" in excerpt
+
+
+def test_reapproved_spec_folder_only_after_a_reapproval() -> None:
+    job = {"id": "0001-thing", "events": [{"event": "started"}]}
+    assert gate.reapproved_spec(job) == ""
+    job["events"].append({"event": "reapproved"})
+    assert gate.reapproved_spec(job) == "docs/specs/0001-thing/"
