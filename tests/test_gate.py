@@ -116,3 +116,10 @@ def test_the_gate_report_path_uses_forward_slashes(app_repo: Path) -> None:
     job.next_action(app_repo, JOB)
     brief = (app_repo / f".factory/jobs/{JOB}/brief-builder.md").read_text()
     assert "\\" not in brief and result["report"] in brief
+
+
+def test_reapproved_spec_folder_only_after_a_reapproval() -> None:
+    job = {"id": "0001-thing", "events": [{"event": "started"}]}
+    assert gate.reapproved_spec(job) == ""
+    job["events"].append({"event": "reapproved"})
+    assert gate.reapproved_spec(job) == "docs/specs/0001-thing/"

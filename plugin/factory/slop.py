@@ -52,8 +52,18 @@ def _skip_size_check(path: str) -> bool:
     return path in GENERATED or path.endswith(LOCKFILES)
 
 
-def scan(diff_text: str, changed: list[str], deleted: list[str]) -> list[Finding]:
-    """Every finding for a diff, given the changed and deleted file lists."""
+def scan(
+    diff_text: str,
+    changed: list[str],
+    deleted: list[str],
+    reapproved_spec: str = "",
+) -> list[Finding]:
+    """Every finding for a diff, given the changed and deleted file lists.
+
+    ``reapproved_spec`` is the folder of a spec a person reapproved mid-job, if
+    any. Changes under it are flagged for a person instead of blocking: the
+    reapproval already authorised them.
+    """
     findings: list[Finding] = []
     for path, lines in added_lines(diff_text).items():
         if path.endswith(CODE_SUFFIXES) and path not in GENERATED:
@@ -65,7 +75,7 @@ def scan(diff_text: str, changed: list[str], deleted: list[str]) -> list[Finding
         for path in deleted
         if paths.is_test(path)
     ]
-    findings += _protected(changed + deleted)
+    findings += _protected(changed + deleted, reapproved_spec)
     return findings
 
 
@@ -78,11 +88,15 @@ def _suppressions(path: str, lines: list[str]) -> list[Finding]:
     ]
 
 
-def _protected(touched: list[str]) -> list[Finding]:
+def _protected(touched: list[str], reapproved_spec: str = "") -> list[Finding]:
     findings = []
     for path in touched:
         if paths.matches(path, paths.SECRET_GLOBS):
             findings.append(Finding("block", "secret-file", path, "local secrets file"))
+        elif reapproved_spec and path.startswith(reapproved_spec):
+            findings.append(
+                Finding("flag", "spec-reapproved", path, "changed and reapproved; confirm")
+            )
         elif paths.matches(path, paths.LOCKED_GLOBS):
             findings.append(Finding("block", "locked-path", path, "must not change"))
         elif paths.matches(path, paths.SENSITIVE_GLOBS):

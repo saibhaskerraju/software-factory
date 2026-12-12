@@ -58,6 +58,30 @@ def test_protected_paths() -> None:
     }
 
 
+def test_reapproved_spec_is_flagged_not_blocked() -> None:
+    """A spec a person reapproved mid-job may change; a person still sees it."""
+    changed = [
+        "docs/specs/0001-thing/spec.md",
+        "docs/specs/0001-thing/egm/design.md",
+        "docs/specs/0002-other/spec.md",
+        "factory.json",
+    ]
+    found = {
+        (f.severity, f.rule, f.path) for f in slop.scan("", changed, [], "docs/specs/0001-thing/")
+    }
+    assert found == {
+        ("flag", "spec-reapproved", "docs/specs/0001-thing/spec.md"),
+        ("flag", "spec-reapproved", "docs/specs/0001-thing/egm/design.md"),
+        ("block", "locked-path", "docs/specs/0002-other/spec.md"),
+        ("block", "locked-path", "factory.json"),
+    }
+
+
+def test_spec_blocks_when_not_reapproved() -> None:
+    found = slop.scan("", ["docs/specs/0001-thing/spec.md"], [])
+    assert rules(found) == {("block", "locked-path")}
+
+
 def test_tests_changed_after_the_test_stage() -> None:
     found = slop.tests_changed_after(["backend/tests/test_x.py", "backend/app/x.py"])
     assert [(f.rule, f.path) for f in found] == [
