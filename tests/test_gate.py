@@ -59,3 +59,60 @@ def test_long_output_is_cut_in_the_middle() -> None:
     text = "\n".join(str(n) for n in range(500))
     excerpt = gate._excerpt(text)
     assert excerpt.startswith("0\n") and excerpt.endswith("499") and "omitted" in excerpt
+
+
+def with_check(root: Path, command: str) -> None:
+    """Replace the app's gate checks with one command."""
+    path = root / "factory.json"
+    manifest = json.loads(path.read_text())
+    manifest["factory"]["checks"] = [command]
+    commit_file(root, "factory.json", json.dumps(manifest))
+
+
+BACK_TO_GATE = ["gate", "review", "finish"]
+
+
+@pytest.mark.parametrize(
+    ("diagnostic", "stages"),
+    [
+        ("backend/tests/test_todo.py:14:12: error[x]", ["fix-tests", "fix"]),
+        ("tests/test_todo.py::test_adds FAILED", ["fix-tests", "fix"]),
+        ("e2e/todo.spec.ts(55,31): error TS2683", ["fix-tests", "fix"]),
+        ("lib/todo.test.ts:97:25 error", ["fix-tests", "fix"]),
+        ("backend/app/todo.py:14:12: error[x]", ["fix"]),
+        ("backend/tests/test_todo.py 14ms (unchanged)", ["fix"]),
+    ],
+)
+def test_a_failure_blaming_a_test_reaches_the_test_writer(
+    app_repo: Path, diagnostic: str, stages: list[str]
+) -> None:
+    run_to_gate(app_repo)
+    with_check(app_repo, f"echo '{diagnostic}' && false")
+    result = gate.run(app_repo, JOB)
+    assert not result["passed"]
+    assert [result["job"]["stage"], *result["job"]["queue"]] == [*stages, *BACK_TO_GATE]
+
+
+def test_a_passing_check_blames_nothing(app_repo: Path) -> None:
+    log = app_repo / "check.log"
+    log.write_text("backend/tests/test_todo.py:14:12: error[x]\n")
+    passed = gate.CheckResult("task verify", True, "", log)
+    assert gate.blamed_tests([passed]) == []
+
+
+def test_the_test_writer_may_find_nothing_to_fix(app_repo: Path) -> None:
+    run_to_gate(app_repo)
+    with_check(app_repo, "echo 'backend/tests/test_todo.py:1:1: error[x]' && false")
+    assert gate.run(app_repo, JOB)["job"]["stage"] == "fix-tests"
+    moved = job.complete(app_repo, JOB, "fix-tests")
+    assert moved["stage"] == "fix"
+
+
+def test_the_gate_report_path_uses_forward_slashes(app_repo: Path) -> None:
+    run_to_gate(app_repo)
+    with_check(app_repo, "echo boom && false")
+    result = gate.run(app_repo, JOB)
+    assert "\\" not in result["report"]
+    job.next_action(app_repo, JOB)
+    brief = (app_repo / f".factory/jobs/{JOB}/brief-builder.md").read_text()
+    assert "\\" not in brief and result["report"] in brief

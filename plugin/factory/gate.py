@@ -1,14 +1,22 @@
 """The gate: run the app's real checks and scan the diff. No agent involved."""
 
 import hashlib
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from factory import config, git, slop
+from factory import config, git, paths, slop
 from factory import job as job_mod
 
 HEAD_LINES, TAIL_LINES = 40, 80
+# A source file a failed check blamed, with the position marker that tells a
+# diagnostic apart from a file merely listed as it passed: `x.py:14:12` (ruff,
+# ty, pytest, playwright), `x.ts(55,31)` (tsc), `x.py::test_y` (pytest).
+BLAMED = re.compile(
+    r"(?:^|[\s\"'(\[])([\w./-]+\.(?:py|pyi|ts|tsx|js|jsx|mjs|cjs))(?::\d+|\(\d+,\d+\)|::\w)",
+    re.MULTILINE,
+)
 
 
 @dataclass(frozen=True)
@@ -61,6 +69,20 @@ def scan(root: Path, job: dict) -> list[slop.Finding]:
     return findings
 
 
+def blamed_tests(results: list[CheckResult]) -> list[str]:
+    """Test files that a failed check blamed by name and position."""
+    found = set()
+    for result in results:
+        if result.passed:
+            continue
+        try:
+            output = result.log.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            output = result.excerpt
+        found |= {path.lstrip("./") for path in BLAMED.findall(output)}
+    return sorted(path for path in found if paths.is_test_in_any_layer(path))
+
+
 def signature(results: list[CheckResult], blocks: list[slop.Finding]) -> str:
     """Identity of a failure, to detect a job that is not converging."""
     parts = [r.command for r in results if not r.passed]
@@ -111,20 +133,22 @@ def run(root: Path, job_id: str) -> dict:
     report_path.write_text(report(results, findings))
     blocks = [f for f in findings if f.severity == "block"]
     passed = all(r.passed for r in results) and not blocks
-    return _record(root, job, app, passed, signature(results, blocks), findings, report_path)
+    sig = signature(results, blocks)
+    return _record(root, job, app, results, passed, sig, findings, report_path)
 
 
 def _record(
     root: Path,
     job: dict,
     app: config.AppConfig,
+    results: list[CheckResult],
     passed: bool,
     sig: str,
     findings: list[slop.Finding],
     report_path: Path,
 ) -> dict:
     """Store the gate outcome: advance, send back to fix, or block."""
-    relative = str(report_path.relative_to(root))
+    relative = report_path.relative_to(root).as_posix()
     job["flags"] = [f"{f.rule}: {f.path}" for f in findings if f.severity == "flag"]
     if passed:
         job_mod._event(job, "gate-passed", relative)
@@ -141,5 +165,16 @@ def _record(
     if job["status"] == "blocked":
         job_mod.save(root, job)
     else:
-        job_mod._goto(root, job, ["fix", "gate", *[s for s in job["queue"] if s != "gate"]])
+        job_mod._goto(root, job, _fix_stages(results, job["queue"]))
     return {"passed": False, "report": relative, "job": job}
+
+
+def _fix_stages(results: list[CheckResult], queue: list[str]) -> list[str]:
+    """The way back to the gate: a test-writer first when a check blamed a test.
+
+    A builder may not change tests, so a failure located in one has to reach the
+    test-writer or the job deadlocks. Both stages run: a failing check usually
+    blames app code as well.
+    """
+    fix = ["fix-tests"] if blamed_tests(results) else []
+    return [*fix, "fix", "gate", *[stage for stage in queue if stage != "gate"]]

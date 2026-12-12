@@ -49,6 +49,16 @@ def is_test(path: str) -> bool:
     return matches(path, TEST_GLOBS)
 
 
+def is_test_in_any_layer(path: str) -> bool:
+    """A test file, named from the app root or from inside its own layer.
+
+    A check runs in its layer's folder, so `tsc` blames `lib/x.test.ts` where
+    the glob says `frontend/lib/x.test.ts`.
+    """
+    prefixes = ["", *(glob[:-1] for globs in LAYER_GLOBS.values() for glob in globs)]
+    return any(is_test(f"{prefix}{path}") for prefix in prefixes)
+
+
 def layer_of(path: str) -> str | None:
     """The layer a path belongs to, if any."""
     for layer, globs in LAYER_GLOBS.items():
