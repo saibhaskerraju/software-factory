@@ -488,7 +488,35 @@ def factory_floor() -> str:
 # --------------------------------------------------------------------- job flow
 
 BOX_W, BOX_H, GAP = 128, 66, 22
-ROW, LEFT = 250, 40
+ROW, LEFT = 350, 40
+STEP_Y, STEP_H, STEP_GAP = 150, 110, 30
+LANE = ROW - 52
+CHIP = "#1e293b"
+# Steps before a job: (title, command lines, what it leaves, colour). EGM is a
+# separate plugin, so its commands are written here; the factory's come from its skills.
+BEFORE = [
+    ("1 · shape the idea", ["/egm:egm-brainstorm", "<idea>"], "→ concepts_brief.md", AGENT),
+    ("2 · write the design", ["/egm:egm-draft"], "→ the design doc", AGENT),
+    (
+        "3 · review it",
+        ["/egm:egm-review <doc>", "/egm:egm-resolve"],
+        "until no blocking findings",
+        AGENT,
+    ),
+    ("4 · make the spec", ["/factory:spec", "<design doc>"], "→ spec.md · status: draft", AGENT),
+    (
+        "5 · approve it yourself",
+        ["status: approved", "git commit"],
+        "Claude can't write this",
+        PERSON,
+    ),
+    (
+        "6 · new app only",
+        ["/factory:new", "inbox/<app>/<id>/spec.md"],
+        "→ repo · docs/specs/<id>/",
+        CODE,
+    ),
+]
 
 
 def stage_box(
@@ -536,19 +564,96 @@ def main_row(stages: list[str]) -> tuple[list[str], dict[str, float]]:
     return body, xs
 
 
-def ends(xs: dict[str, float]) -> list[str]:
-    """The approved spec in, the pull request and the retro out."""
-    plan, finish = xs["plan"], xs["finish"]
-    pr = finish + BOX_W + GAP
+def chip(x: float, y: float, words: str, size: float = 12) -> list[str]:
+    """A command, white on dark, as it is typed."""
+    w = len(words) * size * 0.62 + 16
     return [
-        *stage_box(plan, ROW - 120, "approved spec", "status: approved", PERSON),
-        arrow([(plan + BOX_W / 2, ROW - 54), (plan + BOX_W / 2, ROW - 2)]),
-        text(plan + BOX_W / 2 + 8, ROW - 24, "factoryctl start", 12, fill=MUTED),
-        *stage_box(pr, ROW, "pull request", "you review and merge", PERSON),
+        f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{size + 12:.1f}" rx="6"'
+        f' fill="{CHIP}"/>',
+        text(x + 8, y + size + 3, words, size, fill="#ffffff", mono="1"),
+    ]
+
+
+def step_card(x: float, w: float, step: tuple) -> list[str]:
+    """One step before a job: what it is, the command to type, what it leaves."""
+    title, lines, note, faces = step
+    y = STEP_Y
+    body = [
+        f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{STEP_H}" rx="10"'
+        f' fill="#ffffff" stroke="{faces[2]}" stroke-width="1.6"/>',
+        f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="6" rx="3" fill="{faces[1]}"/>',
+        text(x + 12, y + 28, title, 14, fill=INK, font_weight="700"),
+        f'<rect x="{x + 10:.1f}" y="{y + 38}" width="{w - 20:.1f}" height="{10 + 17 * len(lines)}"'
+        f' rx="6" fill="{CHIP}"/>',
+        text(x + 12, y + STEP_H - 12, note, 11.5, fill=MUTED),
+    ]
+    for i, line in enumerate(lines):
+        body.append(text(x + 18, y + 55 + 17 * i, line, 11.5, fill="#ffffff", mono="1"))
+    return body
+
+
+def before_job(width: float) -> tuple[list[str], list[float]]:
+    """Steps 1-6, left to right; returns the drawing and each card's centre."""
+    w = (width - 2 * LEFT - STEP_GAP * (len(BEFORE) - 1)) / len(BEFORE)
+    body = [
+        text(
+            LEFT,
+            STEP_Y - 16,
+            "Before the job: type each command in a Claude Code session",
+            15,
+            fill=INK,
+            font_weight="700",
+        ),
+        text(
+            LEFT + 468,
+            STEP_Y - 16,
+            "(this repo for a new app, the app's repo for a feature)",
+            13,
+            fill=MUTED,
+        ),
+    ]
+    centres = []
+    for i, step in enumerate(BEFORE):
+        x = LEFT + i * (w + STEP_GAP)
+        centres.append(x + w / 2)
+        body += step_card(x, w, step)
+        if i:
+            y = STEP_Y + STEP_H / 2
+            body.append(arrow([(x - STEP_GAP + 1, y), (x - 2, y)]))
+    return body, centres
+
+
+def into_job(centres: list[float], plan: float) -> list[str]:
+    """Step 7: /factory:run in the app repo, after step 5 (feature) or 6 (new app)."""
+    top, plan_c = STEP_Y + STEP_H, plan + BOX_W / 2
+    approve, new = centres[-2], centres[-1]
+    return [
+        arrow([(new, top), (new, LANE), (plan_c, LANE), (plan_c, ROW - 2)]),
+        f'<line x1="{approve:.1f}" y1="{top}" x2="{approve:.1f}" y2="{LANE}" stroke="{MUTED}"'
+        ' stroke-width="2" stroke-dasharray="6 5"/>',
+        text(approve - 8, top + 22, "existing app: skip 6", 12, fill=MUTED, text_anchor="end"),
+        text(new + 8, top + 22, "in the new repo", 12, fill=MUTED),
+        f'<rect x="{plan_c + 22:.1f}" y="{LANE - 13}" width="72" height="26" rx="6"'
+        f' fill="#ffffff" stroke="{MUTED}"/>',
+        text(plan_c + 32, LANE + 5, "7 · build", 13, fill=INK, font_weight="700"),
+        *chip(plan_c + 100, LANE - 13, "/factory:run docs/specs/<id>/spec.md", 13),
+    ]
+
+
+def ends(xs: dict[str, float]) -> list[str]:
+    """The pull request that finish opens, and the retro after it."""
+    finish = xs["finish"]
+    pr = finish + BOX_W + GAP
+    retro_y = ROW + 190
+    return [
+        *stage_box(pr, ROW, "pull request", "git push · gh pr create", PERSON),
         arrow([(finish + BOX_W + 1, ROW + BOX_H / 2), (pr - 2, ROW + BOX_H / 2)]),
-        *stage_box(finish, ROW - 120, "retro", f"retro · {model_of('retro')}", AGENT),
-        arrow([(finish + BOX_W / 2, ROW - 2), (finish + BOX_W / 2, ROW - 52)], dashed=True),
-        text(finish + BOX_W / 2 + 8, ROW - 24, "if fixes or a person", 12, fill=MUTED),
+        text(pr, ROW + BOX_H + 24, "8 · you review", 14, fill=PERSON[2], font_weight="700"),
+        text(pr, ROW + BOX_H + 42, "and merge it", 14, fill=PERSON[2], font_weight="700"),
+        *stage_box(finish, retro_y, "retro", f"retro · {model_of('retro')}", AGENT),
+        arrow([(finish + BOX_W / 2, ROW + BOX_H), (finish + BOX_W / 2, retro_y - 2)], dashed=True),
+        text(finish + BOX_W / 2 + 8, ROW + BOX_H + 78, "if fixes", 12, fill=MUTED),
+        text(finish + BOX_W / 2 + 8, ROW + BOX_H + 94, "or a person", 12, fill=MUTED),
     ]
 
 
@@ -599,7 +704,7 @@ def fix_loop(xs: dict[str, float]) -> list[str]:
             OK,
             "ok",
         ),
-        text(fix_x + BOX_W + 10, fix_y + BOX_H / 2 - 8, "back through the gate", 12, fill=OK),
+        text(fix_x + BOX_W + 10, fix_y + BOX_H / 2 + 20, "back through the gate", 12, fill=OK),
     ]
 
 
@@ -612,6 +717,7 @@ def person_box(width: float) -> list[str]:
         f"the gate fails the same way twice in a row, or {app.max_gate_failures} times",
         f"reviews still fail after {app.max_review_rounds} rounds",
         "the spec changes after approval: factoryctl reapprove restarts at plan",
+        "any time: /factory:status lists the jobs here and what each one waits for",
     ]
     w = width - 2 * LEFT
     body = [
@@ -635,30 +741,33 @@ def person_box(width: float) -> list[str]:
 
 
 def job_flow() -> str:
-    """Every stage of a job, the fix loop, and where it stops for a person."""
+    """The commands from idea to pull request, every stage, the fix loop, the stops."""
     stages = routing.stages(LAYERS)
     body, xs = main_row(stages)
     width = xs["finish"] + 2 * (BOX_W + GAP) + LEFT - GAP
+    steps, centres = before_job(width)
+    body += steps + into_job(centres, xs["plan"])
     body += ends(xs) + fix_loop(xs) + person_box(width)
     body += [
-        text(LEFT, 52, "A job, stage by stage", 26, fill=INK, font_weight="800"),
+        text(LEFT, 52, "From idea to pull request", 26, fill=INK, font_weight="800"),
         text(
             LEFT,
             80,
-            "factoryctl decides every move. An agent's stage moves on only after "
-            "factoryctl complete accepts its work.",
+            "You type steps 1-7. In step 7 factoryctl decides every move; an agent's "
+            "stage moves on only after factoryctl complete accepts its work.",
             15,
             fill=MUTED,
         ),
         *legend(width - 300, 40),
     ]
-    height = ROW + 310 + 56 + 22 * 4 + 36
+    height = ROW + 310 + 56 + 22 * 5 + 36
     return svg(
         width,
         height,
         body,
-        "A job's stages: plan, tests, build for each layer, gate, "
-        "review and finish, with the fix loop and the stops for a person.",
+        "From idea to pull request: the EGM, spec, approve and new-app commands, then "
+        "/factory:run through plan, tests, build for each layer, gate, review and finish, "
+        "with the fix loop and the stops for a person.",
     )
 
 

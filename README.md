@@ -14,11 +14,10 @@ creative work and never move the job on themselves.
 
 ## Flow
 
-Before a job: shape the idea with EGM, turn it into a spec with `/factory:spec`,
-approve it yourself, and for a new app create its repo with `/factory:new`.
-Then `/factory:run` takes the job through these stages:
+The picture shows every command you type, in order, and what the job does after
+step 7. The steps are explained under [Use](#use).
 
-![A job, stage by stage: an approved spec starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, which opens the pull request and, after fixes or a person, runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, or when the spec changes after approval.](docs/diagrams/job-flow.svg)
+![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, which runs git push and gh pr create to open the pull request; 8, you review and merge it. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, or when the spec changes after approval; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
 
 | Stage | Who | Checked by `factoryctl` before the job moves on |
 |-------|-----|-------------------------------------------------|
@@ -84,31 +83,35 @@ Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
 
 ## Use
 
-Run steps 1–4 in one Claude Code session: in this repo for a new app, or in the
-app's repo for a new feature of an existing app.
+Run steps 1–5 in one Claude Code session: in this repo for a new app, or in the
+app's repo for a new feature of an existing app. The numbers match the picture
+under [Flow](#flow).
 
-1. **Shape the idea with EGM**: `/egm:egm-brainstorm <your idea>` (questions and
-   challenges, writes `concepts_brief.md`), then `/egm:egm-draft` (the design doc,
-   section by section), then `/egm:egm-review <design doc>` and
-   `/egm:egm-resolve` until no blocking findings are left.
-2. **Turn it into a factory spec**: `/factory:spec <design doc>`. It asks only for
+1. **Shape the idea**: `/egm:egm-brainstorm <your idea>` asks questions, challenges
+   the idea and writes `concepts_brief.md`.
+2. **Write the design**: `/egm:egm-draft` writes the design doc, section by section.
+3. **Review it**: `/egm:egm-review <design doc>`, then `/egm:egm-resolve`. Repeat
+   until no blocking findings are left.
+4. **Make the factory spec**: `/factory:spec <design doc>`. It asks only for
    what the design does not state (app name, layers), writes the spec in the
    factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
    app), and moves the EGM files into an `egm/` folder beside it. Optionally run
    `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
-3. **Approve it yourself**: read it, make sure "Open questions" is empty, set
+5. **Approve it yourself**: read it, make sure "Open questions" is empty, set
    `status: approved` and commit. Claude is blocked from writing that line, and
    the factory refuses specs that are not approved or still have open questions.
-4. **New app only**: in a session in this repo, run
+6. **New app only**: in a session in this repo, run
    `/factory:new inbox/<app>/<id>/spec.md`. It creates a private repo from the
    template, keeps only the spec's layers, commits the spec to
-   `docs/specs/<id>/` and pushes.
-5. **Build**: in a Claude Code session in the app repo, run
-   `/factory:run docs/specs/<id>/spec.md`. Watch, or leave it.
-6. **When it stops for you**, it says why and where to look. Answer with
-   `/factory:resume <id> <answer>`, then `/factory:run <id>`.
-7. **Review and merge the PR.** Check everything under "Needs a person before merge".
+   `docs/specs/<id>/` and pushes. For an existing app, skip this step.
+7. **Build**: in a Claude Code session in the app repo, run
+   `/factory:run docs/specs/<id>/spec.md`. It ends by pushing the branch and
+   opening the pull request (`git push`, `gh pr create`). Watch, or leave it.
+   When it stops for you, it says why and where to look. Answer with
+   `/factory:resume <id> <answer>`, then `/factory:run <id>`. `/factory:status`
+   lists the jobs and what each one waits for.
+8. **Review and merge the PR.** Check everything under "Needs a person before merge".
 
 Job state lives in the app repo under `.factory/jobs/<id>/` (git-ignored
 locally): `job.json`, the briefs each agent read, gate reports with full logs,
