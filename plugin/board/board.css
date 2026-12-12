@@ -1,0 +1,66 @@
+:root {
+  --ink: #0f172a; --muted: #475569; --paper: #f8f9fc; --line: #d8dbe8;
+  --agent: #4f46e5; --code: #0f766e; --person: #d97706; --fail: #dc2626; --ok: #16a34a;
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  color: var(--ink); background: var(--paper);
+}
+body { margin: 0; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 20px; margin: 0; }
+h1 span { color: var(--muted); font-weight: 400; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.link { font-size: 13px; color: var(--muted); }
+.link.live::before { content: "●"; color: var(--ok); margin-right: 6px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: calc(100vh - 50px); }
+#floor { overflow: auto; }
+#floor svg { width: 100%; height: auto; display: block; }
+aside { border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; background: #fff; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+#jobs li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+#jobs li[aria-selected="true"] { border-color: var(--agent); box-shadow: 0 0 0 2px #c7d2fe; }
+#jobs .meta { font-size: 12px; color: var(--muted); }
+.pill { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 6px; color: #fff; background: var(--agent); }
+.pill.blocked { background: var(--person); }
+.pill.done { background: var(--code); }
+.pill.abandoned { background: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips li { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
+.ask { border: 1px solid var(--person); background: #fffbeb; border-radius: 8px; padding: 10px; margin-top: 10px; }
+label { display: block; font-size: 12px; font-weight: 700; margin: 8px 0 4px; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.buttons { display: flex; gap: 8px; margin-top: 6px; }
+button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--agent); background: var(--agent); color: #fff; cursor: pointer; }
+button.danger { background: #fff; color: var(--fail); border-color: var(--fail); }
+button:focus-visible, #jobs li:focus-visible, textarea:focus-visible { outline: 2px solid var(--agent); outline-offset: 2px; }
+.feed li { font-size: 12px; padding: 3px 0; border-bottom: 1px dashed #eef0f7; overflow-wrap: anywhere; }
+.feed time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.feed .denied { color: var(--fail); }
+pre { font-size: 11px; background: #0f172a; color: #e2e8f0; padding: 8px; border-radius: 6px; max-height: 260px; overflow: auto; white-space: pre-wrap; }
+#said { font-size: 13px; color: var(--code); min-height: 1em; }
+
+/* On the floor */
+.crate { transition: transform .55s ease-in-out; }
+.crate text { font: 700 11px ui-sans-serif, sans-serif; fill: var(--ink); }
+.crate .ring { fill: none; stroke-width: 3; }
+.crate.selected .ring { stroke: var(--agent); }
+.crate.blocked .ring { stroke: var(--person); animation: pulse 1.2s infinite; }
+.crate.abandoned { opacity: .35; }
+.halo { fill: #6366f1; opacity: .18; animation: breathe 2s infinite; }
+.beacon { fill: var(--person); animation: pulse 1s infinite; }
+.lamp-blink { fill: #facc15; animation: pulse .7s infinite; }
+.lamp-fail { fill: var(--fail); }
+.lamp-pass { fill: var(--ok); }
+.bubble rect { fill: #fff; stroke: var(--agent); stroke-width: 1.4; }
+.bubble.denied rect { stroke: var(--fail); }
+.bubble text { font: 12px ui-monospace, Menlo, Consolas, monospace; fill: var(--ink); }
+@keyframes pulse { 50% { opacity: .25; } }
+@keyframes breathe { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .crate { transition: none; }
+  .halo, .beacon, .lamp-blink, .crate.blocked .ring { animation: none; }
+}
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; height: auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+}

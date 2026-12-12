@@ -8,6 +8,7 @@ before a job may move on.
 
 import json
 import re
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -456,6 +457,16 @@ def resume(root: Path, job_id: str, note: str) -> dict:
         job["gate_failures"], job["last_gate_signature"] = 0, None
     _event(job, "resumed", note)
     save(root, job)
+    return job
+
+
+def wait_for_person(root: Path, job_id: str, seconds: float, poll: float = 2.0) -> dict:
+    """Return once the job is no longer blocked (a person answered), or after seconds."""
+    deadline = time.monotonic() + seconds
+    job = load(root, job_id)
+    while job["status"] == "blocked" and time.monotonic() < deadline:
+        time.sleep(poll)
+        job = load(root, job_id)
     return job
 
 

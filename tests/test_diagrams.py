@@ -26,7 +26,7 @@ def test_committed_drawing_matches_the_code(name: str) -> None:
 
 def test_every_stage_is_drawn() -> None:
     draw = _draw_module()
-    floor, flow = draw.factory_floor(), draw.job_flow()
+    floor, flow = draw.floor.factory_floor(), draw.job_flow()
     for stage in draw.routing.stages(draw.LAYERS):
         assert f"· {stage}<" in floor
         assert f">{stage}<" in flow

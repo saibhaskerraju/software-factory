@@ -95,4 +95,5 @@ def test_job_results_print_a_short_summary(app_repo: Path) -> None:
 def test_a_job_under_a_key_is_summarised_too() -> None:
     record = {"id": "x", "stage": "fix", "events": [{"at": "now"}], "notes": []}
     out = cli.compact({"passed": False, "report": "r.md", "job": record})
+    assert isinstance(out, dict)
     assert out["report"] == "r.md" and "events" not in out["job"] and out["job"]["stage"] == "fix"

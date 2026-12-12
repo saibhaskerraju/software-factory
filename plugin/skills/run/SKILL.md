@@ -46,14 +46,20 @@ Repeat `factoryctl next <id>` and act on `action`:
 - `finish`: run `factoryctl finish <id>`, then step 4.
 - `human`: go to step 3.
 - `done`: the job already finished; show the PR body path and stop.
+- `abandoned`: a person stopped the job; show the `reason` and stop.
 
 Keep the user posted with one short line per stage. Do not paste briefs or diffs.
 
 ## 3. Needs a person
 
 Show the `reason`, what the job was doing, and the files to look at (gate report,
-review files). Then stop. The user answers with `/factory:resume <id> <answer>`
-or by editing and recommitting the spec, then `factoryctl reapprove <id>`.
+review files). Then run `factoryctl wait <id>` once: it returns when a person
+answers from the live board (`/factory:board`), or after 9 minutes.
+
+- If the job's `status` is `running` again, go back to step 2.
+- Otherwise stop. The user answers with `/factory:resume <id> <answer>`, or edits
+  and recommits the spec and runs `factoryctl reapprove <id>`, then
+  `/factory:run <id>`.
 
 ## 4. Open the pull request
 

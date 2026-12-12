@@ -41,7 +41,7 @@ session uses:
 | Where | Model | Why |
 |-------|-------|-----|
 | `/factory:run`, `/factory:new` | sonnet | they relay; `factoryctl` makes every decision |
-| `/factory:status`, `/factory:resume` | haiku | they run one command |
+| `/factory:status`, `/factory:resume`, `/factory:board` | haiku | they run one command |
 | `/factory:spec` | your session's | it writes the spec; mistakes there cost the most |
 | `planner`, `security-reviewer` | opus | one plan per job; security misses are the expensive ones |
 | `test-writer`, `builder`, `code-reviewer`, `ui-reviewer` | sonnet | the checks and the gate catch what they miss |
@@ -103,7 +103,7 @@ claude plugin install factory@software-factory
 ```
 
 Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
-`/factory:status`, `/factory:resume`. Install the `egm` plugin as well.
+`/factory:status`, `/factory:resume`, `/factory:board`. Install the `egm` plugin as well.
 
 ## Use
 
@@ -132,15 +132,45 @@ under [Flow](#flow).
 7. **Build**: in a Claude Code session in the app repo, run
    `/factory:run docs/specs/<id>/spec.md`. It ends by pushing the branch and
    opening the pull request (`git push`, `gh pr create`). Watch, or leave it.
-   When it stops for you, it says why and where to look. Answer with
+   When it stops for you, it says why and where to look. Answer on the
+   [live board](#live-board), and the run carries on by itself; or answer with
    `/factory:resume <id> <answer>`, then `/factory:run <id>`. `/factory:status`
    lists the jobs and what each one waits for.
 8. **Review and merge the PR.** Check everything under "Needs a person before merge".
 
 Job state lives in the app repo under `.factory/jobs/<id>/` (git-ignored
 locally): `job.json`, the briefs each agent read, gate reports with full logs,
-and review files. Plans (`docs/plans/`) and lessons
-(`docs/factory/lessons.json`) are committed with the work.
+and review files, and `activity.jsonl`, each tool call the guard saw. Plans
+(`docs/plans/`) and lessons (`docs/factory/lessons.json`) are committed with the
+work.
+
+### Live board
+
+`/factory:board` in the app repo starts a page that shows every job on the
+factory floor from the README picture, live:
+
+- A job is a crate on the belt. It moves to the next station when `factoryctl`
+  moves the job, and goes to the fix bay when the gate or a review fails.
+- The station's agent shows its latest tool call ("builder · Edit
+  backend/app/todos.py"). When the guard refuses one, the guard shows it in red.
+- The gate's lights blink while checks run; the check's log streams in the
+  side panel.
+- The panel shows the job's stage, what comes next, the gate and review
+  counters against their limits, and every event.
+- A blocked job lights a beacon on your desk. Answer it in the panel: "Resume"
+  stores your answer for the next agent, and a `/factory:run` that is waiting
+  carries on by itself. "Abandon" stops the job for good. While a job runs,
+  "Send note" reaches the next agent's brief.
+
+The board decides nothing: it reads the job files, and its buttons call the
+same code as `factoryctl resume`, `note` and `abandon`. It listens on
+127.0.0.1 only, and every request needs the random token in the URL it prints.
+It is plain Python and one static page, with nothing to install. In a cloud
+session the page is on the cloud machine, not on your computer.
+
+To approve or reject each plan before any test is written, set
+`"approve_plan": true` (below): the job stops after the plan, and the board's
+"Resume" approves it and "Abandon" rejects it.
 
 ### Per-app settings
 
@@ -151,7 +181,8 @@ Optional, in the app's `factory.json`:
   "checks": ["task verify"],
   "max_gate_failures": 5,
   "max_review_rounds": 3,
-  "check_timeout_minutes": 30
+  "check_timeout_minutes": 30,
+  "approve_plan": false
 }
 ```
 
@@ -161,16 +192,17 @@ Optional, in the app's `factory.json`:
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `cli` |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
-| `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume` |
+| `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume`, `board` |
+| `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write and Bash |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |
-| `docs/diagrams/` | The README's pictures: `draw.py` draws the factory floor and the job flow from the code; the `*.archgram.yaml` specs draw the architecture and the build stage |
+| `docs/diagrams/` | The README's pictures: `draw.py` draws the factory floor (from `plugin/factory/floor.py`) and the job flow from the code; the `*.archgram.yaml` specs draw the architecture and the build stage |
 
 ## Develop the factory
 
