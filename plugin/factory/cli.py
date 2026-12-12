@@ -74,6 +74,34 @@ def _spec_summary(path: Path, draft: bool = False) -> dict:
     }
 
 
+JOB_SUMMARY = (
+    "id",
+    "stage",
+    "queue",
+    "status",
+    "blocked_reason",
+    "gate_failures",
+    "review_round",
+    "branch",
+)
+
+
+def _is_job(value: object) -> bool:
+    return isinstance(value, dict) and "events" in value and "id" in value
+
+
+def compact(result: object) -> object:
+    """A job, alone or under "job", cut to the fields the orchestrator acts on.
+
+    The full record grows with every event; `factoryctl show` still prints it.
+    """
+    if _is_job(result):
+        return {key: result.get(key) for key in JOB_SUMMARY}
+    if isinstance(result, dict) and _is_job(result.get("job")):
+        return {**result, "job": compact(result["job"])}
+    return result
+
+
 def _status(root: Path) -> dict:
     keys = ("id", "title", "stage", "status", "blocked_reason", "gate_failures", "review_round")
     return {"jobs": [{key: item[key] for key in keys} for item in job.list_jobs(root)]}
@@ -122,5 +150,7 @@ def main(argv: list[str]) -> int:
     except ERRORS as error:
         print(json.dumps({"error": str(error)}))
         return 1
-    print(json.dumps(result, indent=2, default=str))
+    if args.command != "show":
+        result = compact(result)
+    print(json.dumps(result, default=str, separators=(",", ":")))
     return 0

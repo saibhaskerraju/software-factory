@@ -3,6 +3,7 @@ name: new
 description: Create a new app repository from the fullstack template for an approved spec in the factory inbox. Use when the user says /factory:new or asks to start a new app from a spec.
 argument-hint: <inbox/<app>/<id>/spec.md> [--owner <github owner>]
 disable-model-invocation: true
+model: sonnet
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Read
 ---
 

@@ -355,16 +355,16 @@
 <text x="572.3" y="618.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">factoryctl · no model</text>
 <line x1="753.6" y1="745.2" x2="753.6" y2="684.0" stroke="#4f46e5" stroke-width="1.6"/>
 <circle cx="753.6" cy="745.2" r="3" fill="#4f46e5"/>
-<rect x="672.6" y="638.0" width="162.1" height="46.0" rx="9" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
-<rect x="672.6" y="638.0" width="6" height="46.0" rx="3" fill="#4f46e5"/>
-<text x="687.6" y="659.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">7 · review</text>
-<text x="687.6" y="678.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">3 reviewers · opus</text>
+<rect x="646.1" y="638.0" width="215.0" height="46.0" rx="9" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+<rect x="646.1" y="638.0" width="6" height="46.0" rx="3" fill="#4f46e5"/>
+<text x="661.1" y="659.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">7 · review</text>
+<text x="661.1" y="678.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">3 reviewers · opus/sonnet</text>
 <line x1="518.0" y1="820.0" x2="518.0" y2="846.0" stroke="#4f46e5" stroke-width="1.6"/>
 <circle cx="518.0" cy="820.0" r="3" fill="#4f46e5"/>
 <rect x="414.3" y="846.0" width="207.4" height="82.0" rx="9" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
 <rect x="414.3" y="846.0" width="6" height="82.0" rx="3" fill="#4f46e5"/>
 <text x="429.3" y="867.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">retro</text>
-<text x="429.3" y="886.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">retro · sonnet</text>
+<text x="429.3" y="886.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">retro · haiku</text>
 <text x="429.3" y="904.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">after fixes or a person</text>
 <text x="429.3" y="922.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">lessons for later briefs</text>
 <line x1="857.5" y1="776.0" x2="857.5" y2="744.0" stroke="#0f766e" stroke-width="1.6"/>

@@ -107,6 +107,7 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "gate_failures": 0,
         "last_gate_signature": None,
         "review_round": 1,
+        "reviewed_head": None,
         "fix_inputs": [],
         "flags": [],
         "notes": [],
@@ -196,9 +197,10 @@ def _review_action(root: Path, job: dict) -> dict:
     }
 
 
-def review_path(job: dict, reviewer: str) -> Path:
-    """Where a reviewer writes its findings for the current round."""
-    return JOBS_DIR / job["id"] / "reviews" / f"{reviewer}-r{job['review_round']}.md"
+def review_path(job: dict, reviewer: str, round_: int | None = None) -> Path:
+    """Where a reviewer writes its findings for a round, the current one by default."""
+    round_ = round_ or job["review_round"]
+    return JOBS_DIR / job["id"] / "reviews" / f"{reviewer}-r{round_}.md"
 
 
 # ------------------------------------------------------------------------ complete
@@ -344,6 +346,7 @@ def _complete_review(root: Path, job: dict) -> dict:
         save(root, job)
         return job
     job["fix_inputs"] = [review_path(job, r).as_posix() for r in failed]
+    job["reviewed_head"] = git.head(root)
     job["review_round"] += 1
     fix = ["fix-tests"] if "fail-tests" in verdicts.values() else []
     _goto(root, job, [*fix, "fix", "gate", "review", "finish"])
@@ -478,6 +481,8 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
         lines += ["", "## Fix these findings", *findings]
     if job["flags"] and job["stage"] == "review":
         lines += ["", "## Gate flags to answer", *[f"- {f}" for f in job["flags"]]]
+    if job["stage"] == "review" and job.get("reviewed_head"):
+        lines += _since_last_review(job, agent)
     open_notes = [n for n in job["notes"] if not _spent(n)]
     if open_notes:
         lines += [
@@ -489,6 +494,21 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     if found:
         lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
     return lines
+
+
+def _since_last_review(job: dict, reviewer: str) -> list[str]:
+    """Round 2 on: read the fix, not the whole job again."""
+    head, earlier = job["reviewed_head"], review_path(job, reviewer, job["review_round"] - 1)
+    return [
+        "",
+        "## Since your last review",
+        f"You reviewed this job up to {head[:12]} in {_posix(earlier)}. "
+        "Do not re-read every changed file.",
+        f"1. Run `git diff {head}..HEAD`: that is the fix. Review all of it.",
+        "2. Check that each finding in your last file is fixed; list any that are not.",
+        f"3. Read code from the full diff (`git diff {job['base']}...HEAD`) only where "
+        "the fix touches it or calls it.",
+    ]
 
 
 STAGE_TASKS = {

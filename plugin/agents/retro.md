@@ -2,7 +2,7 @@
 name: retro
 description: Factory retrospective. After a job that needed fixes or a person, reads its gate reports, reviews and notes and records short lessons that later briefs will include.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: haiku
 maxTurns: 20
 color: orange
 ---

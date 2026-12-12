@@ -84,3 +84,15 @@ def test_lesson_seen_counts_or_refuses(app_repo: Path) -> None:
     assert code == 0 and seen["count"] == 2
     code, refused = run(app_repo, "lesson", "seen", "L7")
     assert code == 1 and "no lesson L7" in refused["error"]
+
+
+def test_job_results_print_a_short_summary(app_repo: Path) -> None:
+    _, started = run(app_repo, "start", "docs/specs/0001-todo-list/spec.md")
+    assert set(started) == set(cli.JOB_SUMMARY) and started["branch"] == "factory/0001-todo-list"
+    assert "events" in run(app_repo, "show", "0001-todo-list")[1]
+
+
+def test_a_job_under_a_key_is_summarised_too() -> None:
+    record = {"id": "x", "stage": "fix", "events": [{"at": "now"}], "notes": []}
+    out = cli.compact({"passed": False, "report": "r.md", "job": record})
+    assert out["report"] == "r.md" and "events" not in out["job"] and out["job"]["stage"] == "fix"

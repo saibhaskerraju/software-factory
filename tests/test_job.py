@@ -294,3 +294,22 @@ def test_only_the_last_line_is_the_verdict() -> None:
     assert job.verdict_of("# Review\nUse 'Verdict: pass' when...\n\nVerdict: fail\n\n") == "fail"
     assert job.verdict_of("# Review\nVerdict: pass\n## Notes\nlooks fine\n") is None
     assert job.verdict_of("Verdict: FAIL-TESTS") == "fail-tests"
+
+
+def test_a_second_review_reads_the_fix_not_the_whole_job(app_repo: Path) -> None:
+    run_to_gate(app_repo)
+    gate.run(app_repo, "0001-todo-list")
+    first = job.next_action(app_repo, "0001-todo-list")
+    brief = app_repo / ".factory/jobs/0001-todo-list/brief-code-reviewer.md"
+    assert first["round"] == 1 and "Since your last review" not in brief.read_text()
+    for reviewer in ("code-reviewer", "security-reviewer", "ui-reviewer"):
+        write_review(app_repo, reviewer, "fail" if reviewer == "code-reviewer" else "pass")
+    reviewed = git(app_repo, "rev-parse", "HEAD").strip()
+    job.complete(app_repo, "0001-todo-list", "review")
+    commit_file(app_repo, "backend/app/todos.py", "fixed\n")
+    job.complete(app_repo, "0001-todo-list", "fix")
+    gate.run(app_repo, "0001-todo-list")
+    assert job.next_action(app_repo, "0001-todo-list")["round"] == 2
+    text = brief.read_text()
+    assert "## Since your last review" in text
+    assert f"git diff {reviewed}..HEAD" in text and "code-reviewer-r1.md" in text

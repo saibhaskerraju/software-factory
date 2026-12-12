@@ -3,6 +3,7 @@ name: run
 description: Run the software factory on an approved spec in the current app repo, from plan to an open pull request. Use when the user says /factory:run, "run the factory", or "build spec <id>".
 argument-hint: <docs/specs/<id>/spec.md | job id>
 disable-model-invocation: true
+model: sonnet
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(git status *), Bash(git log *), Bash(git push *), Bash(gh pr create *), Read, Agent
 ---
 

@@ -10,7 +10,7 @@ standard-library Python program, `factoryctl`, owns the job state, checks every
 stage's output, runs the gate and decides what comes next. Agents do the
 creative work and never move the job on themselves.
 
-![The factory floor: an approved spec enters at the dock and moves along a belt through 1 plan (planner, opus), 2 tests (test-writer, sonnet) and 3 to 5 build:db, build:api and build:web (builder, sonnet), then turns and passes 6 the gate (factoryctl, no model), 7 review (three reviewers, opus) and 8 finish (factoryctl) to a waiting truck, the pull request. A failed gate or review sends the job to the fix bay (fix-tests and fix) and back through the gate. The guard hook checks every tool call, locked paths such as azure-mcp and docs/specs never change, retro records lessons after a job that needed fixes or a person, and you approve the spec, answer blocks and merge the pull request.](docs/diagrams/factory-floor.svg)
+![The factory floor: an approved spec enters at the dock and moves along a belt through 1 plan (planner, opus), 2 tests (test-writer, sonnet) and 3 to 5 build:db, build:api and build:web (builder, sonnet), then turns and passes 6 the gate (factoryctl, no model), 7 review (three reviewers: code and UI on sonnet, security on opus) and 8 finish (factoryctl) to a waiting truck, the pull request. A failed gate or review sends the job to the fix bay (fix-tests and fix) and back through the gate. The guard hook checks every tool call, locked paths such as azure-mcp and docs/specs never change, retro records lessons after a job that needed fixes or a person, and you approve the spec, answer blocks and merge the pull request.](docs/diagrams/factory-floor.svg)
 
 ## Flow
 
@@ -32,6 +32,30 @@ step 7. The steps are explained under [Use](#use).
 
 The orchestrator (`/factory:run`) only relays: it asks `factoryctl next`,
 delegates to the named agent with the prompt it is given, and reports.
+
+### Models and tokens
+
+Each model is set where it runs, so a job costs the same whatever model your
+session uses:
+
+| Where | Model | Why |
+|-------|-------|-----|
+| `/factory:run`, `/factory:new` | sonnet | they relay; `factoryctl` makes every decision |
+| `/factory:status`, `/factory:resume` | haiku | they run one command |
+| `/factory:spec` | your session's | it writes the spec; mistakes there cost the most |
+| `planner`, `security-reviewer` | opus | one plan per job; security misses are the expensive ones |
+| `test-writer`, `builder`, `code-reviewer`, `ui-reviewer` | sonnet | the checks and the gate catch what they miss |
+| `retro` | haiku | it reads reports and runs `factoryctl lesson` |
+
+Three more things keep the token count down:
+
+- `factoryctl` prints one line of JSON, and a job as a short summary (id,
+  stage, queue, status, blocked reason, counters, branch). `factoryctl show <id>`
+  prints the whole record.
+- From review round 2, each reviewer's brief has "Since your last review": the
+  reviewer reads the fix (`git diff <reviewed>..HEAD`) and its own last findings,
+  not the whole job again.
+- Agents point at the app's `CLAUDE.md` files instead of repeating them.
 
 ![Who decides what: you approve the spec in the app repo and start /factory:run. The orchestrator asks factoryctl next and complete; factoryctl writes job.json and the brief to the job state, which the stage agents read. Every tool call an agent makes passes the guard hook, which can deny it; agents commit to the app repo. factoryctl checks each stage's output in the app repo and runs the app checks.](docs/diagrams/architecture.svg)
 
