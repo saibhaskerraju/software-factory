@@ -76,3 +76,11 @@ def test_spec_save_files_a_draft(tmp_path: Path) -> None:
     code, checked = run(tmp_path, "check-spec", "--draft", saved["path"])
     assert code == 0 and checked["open_questions"] == ""
     assert run(tmp_path, "check-spec", saved["path"])[0] == 1
+
+
+def test_lesson_seen_counts_or_refuses(app_repo: Path) -> None:
+    run(app_repo, "lesson", "add", "Use Page[T] for lists.")
+    code, seen = run(app_repo, "lesson", "seen", "L1")
+    assert code == 0 and seen["count"] == 2
+    code, refused = run(app_repo, "lesson", "seen", "L7")
+    assert code == 1 and "no lesson L7" in refused["error"]

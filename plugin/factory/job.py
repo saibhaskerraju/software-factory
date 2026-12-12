@@ -11,13 +11,13 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import config, git, lessons, paths, routing
+from factory import config, git, lessons, paths, routing, slop
 from factory import spec as spec_mod
 
 JOBS_DIR = Path(".factory/jobs")
 PLANS_DIR = Path("docs/plans")
 SPECS_DIR = Path("docs/specs")
-VERDICT = re.compile(r"^Verdict:\s*(pass|fail-tests|fail)\s*$", re.MULTILINE | re.IGNORECASE)
+VERDICT = re.compile(r"Verdict:\s*(pass|fail-tests|fail)", re.IGNORECASE)
 
 
 class JobError(Exception):
@@ -248,28 +248,54 @@ def _check_tests(root: Path, job: dict) -> None:
         )
     if job["stage"] == "fix-tests":
         return
-    tests_text = _all_test_text(root)
-    missing = [ac for ac in job["criteria"] if not mentions(tests_text, ac)]
+    missing = [ac for ac, files in criteria_tests(root, job).items() if not files]
     if missing:
-        raise JobError(f"no test names these criteria: {', '.join(missing)}")
+        raise JobError(
+            f"no test this job added names these criteria: {', '.join(missing)}. "
+            "Tests from earlier specs do not count: every spec numbers from AC1"
+        )
 
 
-def _all_test_text(root: Path) -> str:
-    files = git.run(root, "ls-files").splitlines()
-    return "\n".join(
-        (root / f).read_text(encoding="utf-8", errors="replace") for f in files if paths.is_test(f)
-    )
+def criteria_tests(root: Path, job: dict) -> dict[str, list[str]]:
+    """Each criterion and the test files whose lines added by this job name it."""
+    added = slop.added_lines(git.diff(root, job["base"]))
+    texts = {path: "\n".join(lines) for path, lines in added.items() if paths.is_test(path)}
+    return {
+        ac: sorted(path for path, text in texts.items() if mentions(text, ac))
+        for ac in job["criteria"]
+    }
 
 
 def _check_build(root: Path, job: dict) -> None:
-    if job["tests_commit"] is None:
-        return
+    if job["tests_commit"] is not None:
+        _check_tests_untouched(root, job)
+    _check_layer(root, job)
+
+
+def _check_tests_untouched(root: Path, job: dict) -> None:
     touched = [p for p in git.changed_files(root, job["tests_commit"]) if paths.is_test(p)]
     if touched:
         raise JobError(
             "builders may not change tests; revert: "
             + ", ".join(touched)
             + ". If a test is wrong, report BLOCKED with the reason."
+        )
+
+
+def _check_layer(root: Path, job: dict) -> None:
+    """A build stage changes only its own layer; fix stages may change any."""
+    layer = job["stage"].partition(":")[2]
+    if not layer:
+        return
+    stray = [
+        path
+        for path in git.changed_files(root, job["stage_start"])
+        if paths.layer_of(path) not in (None, layer) and path not in slop.GENERATED
+    ]
+    if stray:
+        raise JobError(
+            f"build:{layer} may only change the {layer} layer; also changed: "
+            f"{', '.join(stray)}. Revert them, or report BLOCKED if the plan needs them"
         )
 
 
@@ -287,14 +313,21 @@ def _read_verdicts(root: Path, job: dict) -> dict[str, str]:
     verdicts = {}
     for reviewer in job["reviewers"]:
         path = root / review_path(job, reviewer)
-        match = VERDICT.search(path.read_text(encoding="utf-8")) if path.exists() else None
-        if match is None:
+        verdict = verdict_of(path.read_text(encoding="utf-8")) if path.exists() else None
+        if verdict is None:
             raise JobError(
-                f"{reviewer} must write {review_path(job, reviewer)} "
-                "ending in 'Verdict: pass|fail|fail-tests'"
+                f"{reviewer} must write {review_path(job, reviewer)} whose last line is "
+                "'Verdict: pass', 'Verdict: fail' or 'Verdict: fail-tests'"
             )
-        verdicts[reviewer] = match.group(1).lower()
+        verdicts[reviewer] = verdict
     return verdicts
+
+
+def verdict_of(text: str) -> str | None:
+    """The verdict on a review's last non-empty line; a verdict anywhere else does not count."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    match = VERDICT.fullmatch(lines[-1]) if lines else None
+    return match.group(1).lower() if match else None
 
 
 def _complete_review(root: Path, job: dict) -> dict:

@@ -17,6 +17,7 @@ ERRORS = (
     config.ConfigError,
     git.GitError,
     new.NewAppError,
+    lessons.LessonError,
 )
 
 
@@ -52,6 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("text")
     add.add_argument("--agents", default="")
     add.add_argument("--layers", default="")
+    lesson_sub.add_parser("seen").add_argument("id")
     lesson_sub.add_parser("list")
     return parser
 
@@ -80,6 +82,8 @@ def _status(root: Path) -> dict:
 def _lesson(root: Path, args: argparse.Namespace) -> dict:
     if args.lesson_command == "add":
         return lessons.add(root, args.text, _split(args.agents), _split(args.layers))
+    if args.lesson_command == "seen":
+        return lessons.seen(root, args.id)
     return {"lessons": lessons.all_lessons(root), "promote": lessons.to_promote(root)}
 
 

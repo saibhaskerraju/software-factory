@@ -23,10 +23,10 @@ Then `/factory:run` takes the job through these stages:
 | Stage | Who | Checked by `factoryctl` before the job moves on |
 |-------|-----|-------------------------------------------------|
 | plan | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks` |
-| tests | `test-writer` | only test files changed; every AC named by a test |
-| build:db / api / web | `builder`, once per layer | no test changed since the test stage |
+| tests | `test-writer` | only test files changed; every AC named by a test this job added |
+| build:db / api / web | `builder`, once per layer | no test changed since the test stage; no file of another layer changed |
 | gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts |
-| review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings ending in `Verdict: pass/fail/fail-tests` |
+| review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings whose last line is `Verdict: pass/fail/fail-tests` |
 | fix / fix-tests | `builder` / `test-writer` | as above, then back through the gate |
 | finish | `factoryctl finish` | records the spec in `factory.json`, writes the PR body |
 | retro | `retro`, only if the job needed fixes or a person | records lessons fed into later briefs |
@@ -52,11 +52,15 @@ and the guard hook say to each other, and where a step is refused.
   builder may never change them. Enforced three times: a PreToolUse hook, the
   stage check and the gate.
 - **The gate scan** blocks added `noqa`, `type: ignore`, `eslint-disable`,
-  `@ts-ignore`, `nosec`, `except: pass`, skipped/focused tests, deleted tests,
+  `@ts-ignore`, `nosec`, coverage exclusions (`pragma: no cover`, `istanbul
+  ignore`), empty error handlers (`except: pass`, `catch {}`, also across two
+  lines), skipped/focused tests, deleted tests, anything shaped like a real
+  credential (private keys, AWS, GitHub, Slack and API secret keys) in any file,
   and any change to locked paths (`azure-mcp/`, telemetry, `docs/specs/`,
   `factory.json`, `.env.local`). Changes to CI, compose, Dockerfiles, Taskfile
   and `CLAUDE.md` pass but are flagged for reviewers and listed in the PR.
-- **Loops end.** The same gate failure twice in a row, too many gate failures
+- **Loops end.** The same gate failure twice in a row (the same failing lines,
+  ignoring line numbers and timings), too many gate failures
   (default 5) or too many review rounds (default 3) hand the job to a person.
 - **You merge.** The factory opens the PR; it never merges.
 
@@ -119,7 +123,8 @@ Optional, in the app's `factory.json`:
 "factory": {
   "checks": ["task verify"],
   "max_gate_failures": 5,
-  "max_review_rounds": 3
+  "max_review_rounds": 3,
+  "check_timeout_minutes": 30
 }
 ```
 

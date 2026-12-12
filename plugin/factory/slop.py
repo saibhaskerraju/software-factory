@@ -15,7 +15,22 @@ SUPPRESSIONS = {
         r"pytest\.mark\.(skip|xfail)|pytest\.skip\(|\b(it|test|describe)\.(skip|only|todo)\(|\btest\.fixme\("
     ),
     "nosec": re.compile(r"#\s*nosec"),
-    "swallowed-error": re.compile(r"except[^:]*:\s*pass\s*$"),
+    "swallowed-error": re.compile(r"except[^:]*:\s*pass\s*$|\bcatch\s*(\([^)]*\))?\s*\{\s*\}"),
+    "coverage-exclusion": re.compile(r"pragma:\s*no\s*cover|\b(istanbul|c8|v8)\s+ignore\b"),
+}
+# An error handler opened on one added line and left empty on the next. A
+# comment on either line explains the handler, so it is not flagged.
+PY_EXCEPT_OPEN = re.compile(r"^\s*except\b[^:#]*:\s*$")
+JS_CATCH_OPEN = re.compile(r"\bcatch\s*(\([^)]*\))?\s*\{\s*$")
+JS_SUFFIXES = (".ts", ".tsx", ".mts", ".js", ".mjs")
+# Shapes of real credentials, checked on every added line of every file.
+CREDENTIALS = {
+    "private key": re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----"),
+    "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "GitHub token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{22,}"),
+    "Slack token": re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+    "API secret key": re.compile(r"\bsk-[A-Za-z0-9_-]{20,}|\bsk_live_[A-Za-z0-9]{20,}"),
+    "Azure account key": re.compile(r"AccountKey=[A-Za-z0-9+/]{40,}"),
 }
 CODE_SUFFIXES = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs", ".sql")
 GENERATED = ("frontend/lib/api/schema.d.ts", "contract/openapi.json")
@@ -67,7 +82,8 @@ def scan(
     findings: list[Finding] = []
     for path, lines in added_lines(diff_text).items():
         if path.endswith(CODE_SUFFIXES) and path not in GENERATED:
-            findings += _suppressions(path, lines)
+            findings += _suppressions(path, lines) + _empty_handlers(path, lines)
+        findings += _credentials(path, lines)
         if not _skip_size_check(path) and len(lines) > MAX_NEW_FILE_LINES:
             findings.append(Finding("flag", "large-change", path, f"{len(lines)} lines added"))
     findings += [
@@ -84,6 +100,45 @@ def _suppressions(path: str, lines: list[str]) -> list[Finding]:
         Finding("block", rule, path, line.strip()[:120])
         for line in lines
         for rule, pattern in SUPPRESSIONS.items()
+        if pattern.search(line)
+    ]
+
+
+def _empty_handlers(path: str, lines: list[str]) -> list[Finding]:
+    """`except X:` then `pass`, or `catch (e) {` then `}`, on consecutive added lines.
+
+    Added lines of separate hunks sit side by side in ``lines``; that rare
+    false pairing is accepted, since a person reads every flag.
+    """
+    findings = []
+    for line, after in zip(lines, [*lines[1:], ""], strict=True):
+        empty_py = (
+            path.endswith(".py")
+            and PY_EXCEPT_OPEN.search(line)
+            and after.strip()
+            in (
+                "pass",
+                "...",
+            )
+        )
+        empty_js = path.endswith(JS_SUFFIXES) and JS_CATCH_OPEN.search(line)
+        if empty_py or (empty_js and after.strip().startswith("}")):
+            findings.append(Finding("block", "swallowed-error", path, line.strip()[:120]))
+    return findings
+
+
+def _credentials(path: str, lines: list[str]) -> list[Finding]:
+    """Added lines that hold something shaped like a real credential.
+
+    The finding names the kind of credential, never the line, so the secret
+    is not copied into the gate report or the pull request.
+    """
+    if path in GENERATED or path.endswith(LOCKFILES):
+        return []
+    return [
+        Finding("block", "credential", path, f"a likely {kind} on an added line")
+        for line in lines
+        for kind, pattern in CREDENTIALS.items()
         if pattern.search(line)
     ]
 

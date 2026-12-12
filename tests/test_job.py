@@ -245,3 +245,52 @@ def test_job_files_stay_out_of_git(app_repo: Path) -> None:
     start(app_repo)
     assert git(app_repo, "status", "--porcelain", "--ignored").count(".factory") == 1
     assert git(app_repo, "status", "--porcelain") == ""
+
+
+def test_tests_from_an_earlier_spec_do_not_cover_this_one(app_repo: Path) -> None:
+    commit_file(app_repo, "backend/tests/test_old.py", "def test_ac1(): ...\ndef test_ac2(): ...\n")
+    start(app_repo)
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    with pytest.raises(job.JobError, match="no test this job added names these criteria: AC1"):
+        job.complete(app_repo, "0001-todo-list", "tests")
+
+
+def test_the_pull_request_lists_only_this_jobs_tests(app_repo: Path) -> None:
+    commit_file(app_repo, "backend/tests/test_old.py", "def test_ac1(): ...\n")
+    run_to_gate(app_repo)
+    coverage = job.criteria_tests(app_repo, job.load(app_repo, "0001-todo-list"))
+    assert coverage == {
+        "AC1": ["backend/tests/test_todos.py"],
+        "AC2": ["backend/tests/test_todos.py"],
+    }
+
+
+def to_build(root: Path) -> None:
+    start(root)
+    commit_file(root, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(root, "0001-todo-list", "plan")
+    commit_file(root, "backend/tests/test_todos.py", TESTS)
+    job.complete(root, "0001-todo-list", "tests")
+
+
+def test_a_build_stage_may_not_change_another_layer(app_repo: Path) -> None:
+    to_build(app_repo)
+    commit_file(app_repo, "frontend/app/page.tsx", "export default 1\n")
+    with pytest.raises(job.JobError, match="build:db may only change the db layer.*frontend"):
+        job.complete(app_repo, "0001-todo-list", "build:db")
+
+
+def test_a_build_stage_may_regenerate_the_api_client(app_repo: Path) -> None:
+    to_build(app_repo)
+    commit_file(app_repo, "db/migrations/V002__todo.sql", "x\n")
+    job.complete(app_repo, "0001-todo-list", "build:db")
+    commit_file(app_repo, "backend/app/todos.py", "x\n")
+    commit_file(app_repo, "frontend/lib/api/schema.d.ts", "export {}\n")
+    assert job.complete(app_repo, "0001-todo-list", "build:api")["stage"] == "build:web"
+
+
+def test_only_the_last_line_is_the_verdict() -> None:
+    assert job.verdict_of("# Review\nUse 'Verdict: pass' when...\n\nVerdict: fail\n\n") == "fail"
+    assert job.verdict_of("# Review\nVerdict: pass\n## Notes\nlooks fine\n") is None
+    assert job.verdict_of("Verdict: FAIL-TESTS") == "fail-tests"

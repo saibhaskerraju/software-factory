@@ -1,6 +1,7 @@
 """The gate runs the app's checks and the scan, then moves the job."""
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -123,3 +124,30 @@ def test_reapproved_spec_folder_only_after_a_reapproval() -> None:
     assert gate.reapproved_spec(job) == ""
     job["events"].append({"event": "reapproved"})
     assert gate.reapproved_spec(job) == "docs/specs/0001-thing/"
+
+
+def result_with(tmp_path: Path, name: str, output: str) -> gate.CheckResult:
+    log = tmp_path / f"{name}.log"
+    log.write_text(output)
+    return gate.CheckResult("task verify", False, output, log)
+
+
+def test_two_different_failures_of_one_check_differ(tmp_path: Path) -> None:
+    first = result_with(tmp_path, "a", "FAILED backend/tests/test_x.py::test_ac1\n1 failed\n")
+    second = result_with(tmp_path, "b", "FAILED backend/tests/test_x.py::test_ac2\n1 failed\n")
+    assert gate.signature([first], []) != gate.signature([second], [])
+
+
+def test_the_same_failure_matches_across_line_numbers_and_timings(tmp_path: Path) -> None:
+    first = result_with(tmp_path, "a", "x.py:14:3 error E1\n10 passed, 1 failed in 3.21s\n")
+    second = result_with(
+        tmp_path, "b", "x.py:15:3 error E1\nnew test ok\n12 passed, 1 failed in 4.02s\n"
+    )
+    assert gate.signature([first], []) == gate.signature([second], [])
+
+
+def test_a_hung_check_is_killed_with_its_children(tmp_path: Path) -> None:
+    started = time.monotonic()
+    result = gate.run_check(tmp_path, "sleep 30 & sleep 30", tmp_path / "check.log", timeout=1)
+    assert time.monotonic() - started < 15
+    assert not result.passed and "killed after 1 seconds" in result.excerpt

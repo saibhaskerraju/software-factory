@@ -87,3 +87,48 @@ def test_tests_changed_after_the_test_stage() -> None:
     assert [(f.rule, f.path) for f in found] == [
         ("tests-changed-by-builder", "backend/tests/test_x.py")
     ]
+
+
+def test_blocks_an_error_handler_left_empty_on_the_next_line() -> None:
+    py = diff_adding("backend/app/x.py", "try:", "    go()", "except Exception:", "    pass")
+    ts = diff_adding("frontend/lib/x.ts", "try {", "  go()", "} catch (e) {", "}")
+    one_line = diff_adding("frontend/lib/y.ts", "try { go() } catch (e) {}")
+    for diff in (py, ts, one_line):
+        assert ("block", "swallowed-error") in rules(slop.scan(diff, [], []))
+
+
+def test_an_explained_error_handler_passes() -> None:
+    py = diff_adding("backend/app/x.py", "except KeyError:  # optional key", "    pass")
+    ts = diff_adding("frontend/lib/x.ts", "} catch { /* no saved state: start empty */ }")
+    assert slop.scan(py, [], []) == [] and slop.scan(ts, [], []) == []
+
+
+def test_blocks_coverage_exclusions() -> None:
+    py = diff_adding("backend/app/x.py", "def f():  # pragma: no cover")
+    ts = diff_adding("frontend/lib/x.ts", "/* istanbul ignore next */")
+    for diff in (py, ts):
+        assert ("block", "coverage-exclusion") in rules(slop.scan(diff, [], []))
+
+
+# Built from pieces, so no scanner mistakes this file for a leak.
+FAKE_KEYS = {
+    "API secret key": "sk-" + "live_" + "a1B2c3D4e5F6g7H8i9J0k1L2",
+    "AWS access key": "AKIA" + "IOSFODNN7EXAMPLE",
+    "GitHub token": "ghp_" + "a" * 36,
+    "private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
+}
+
+
+def test_blocks_credentials_in_any_file_without_copying_them() -> None:
+    for kind, key in FAKE_KEYS.items():
+        diff = diff_adding("backend/app/settings.yml", f'api_key: "{key}"')
+        findings = slop.scan(diff, [], [])
+        assert [(f.rule, f.detail) for f in findings] == [
+            ("credential", f"a likely {kind} on an added line")
+        ]
+        assert key not in findings[0].detail
+
+
+def test_short_or_placeholder_values_are_not_credentials() -> None:
+    diff = diff_adding("backend/app/x.py", 'key = "sk-short"', 'token = os.environ["TOKEN"]')
+    assert slop.scan(diff, [], []) == []
