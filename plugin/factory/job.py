@@ -142,6 +142,8 @@ def next_action(root: Path, job_id: str) -> dict:
         return {"action": "human", "job": job_id, "reason": job["blocked_reason"]}
     if job["status"] == "done":
         return {"action": "done", "job": job_id, "pr_body": str(job_dir(root, job_id) / "pr.md")}
+    if job["status"] == "abandoned":
+        return {"action": "abandoned", "job": job_id, "reason": job["blocked_reason"]}
     stage = job["stage"]
     if stage == "gate":
         return {"action": "gate", "job": job_id, "run": f"factoryctl gate {job_id}"}
@@ -222,7 +224,20 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
         job["tests_commit"] = git.head(root)
     _event(job, "completed")
     _advance(root, job)
+    if stage == "plan" and config.load(root).approve_plan:
+        _wait_for_plan_approval(job)
+        save(root, job)
     return job
+
+
+def _wait_for_plan_approval(job: dict) -> None:
+    """With approve_plan set, a person reads the plan before any test is written."""
+    _block(
+        job,
+        f"the plan is ready for you: read {plan_path(job['id']).as_posix()}. Approve it with "
+        f"/factory:resume {job['id']} <notes>, or reject it with "
+        f"factoryctl abandon {job['id']} <reason>",
+    )
 
 
 def _kind(stage: str) -> str:
@@ -389,6 +404,29 @@ def block(root: Path, job_id: str, reason: str) -> dict:
     """Hand the job to a person with a reason."""
     job = load(root, job_id)
     _block(job, reason)
+    save(root, job)
+    return job
+
+
+def note(root: Path, job_id: str, text: str) -> dict:
+    """A person's comment while the job runs: it reaches the next agent's brief."""
+    job = load(root, job_id)
+    if job["status"] in ("done", "abandoned"):
+        raise JobError(f"job is {job['status']}; a note would reach no agent")
+    stage = (job["queue"] or [job["stage"]])[0] if job["status"] == "running" else job["stage"]
+    job["notes"].append({"text": text, "stage": stage, "spent": False})
+    _event(job, "noted", text)
+    save(root, job)
+    return job
+
+
+def abandon(root: Path, job_id: str, reason: str) -> dict:
+    """A person stops the job for good. Its branch and commits stay as they are."""
+    job = load(root, job_id)
+    if job["status"] in ("done", "abandoned"):
+        raise JobError(f"job is already {job['status']}")
+    job["status"], job["blocked_reason"] = "abandoned", reason
+    _event(job, "abandoned", reason)
     save(root, job)
     return job
 

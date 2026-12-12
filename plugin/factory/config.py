@@ -19,6 +19,7 @@ class AppConfig:
     max_gate_failures: int = 5
     max_review_rounds: int = 3
     check_timeout_minutes: int = 30
+    approve_plan: bool = False
 
 
 def load(root: Path) -> AppConfig:
@@ -37,4 +38,5 @@ def load(root: Path) -> AppConfig:
         max_gate_failures=int(settings.get("max_gate_failures", 5)),
         max_review_rounds=int(settings.get("max_review_rounds", 3)),
         check_timeout_minutes=int(settings.get("check_timeout_minutes", 30)),
+        approve_plan=bool(settings.get("approve_plan", False)),
     )

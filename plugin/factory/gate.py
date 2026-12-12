@@ -36,28 +36,39 @@ class CheckResult:
 
 
 def run_check(root: Path, command: str, log: Path, timeout: float = 1800) -> CheckResult:
-    """Run one check through the shell, killed after timeout seconds; log its full output."""
-    with subprocess.Popen(
-        command,
-        shell=True,
-        cwd=root,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        start_new_session=True,
-    ) as process:
-        try:
-            output, _ = process.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            _kill_tree(process)
-            output, _ = process.communicate()
-            output += f"\nfactory: killed after {timeout:g} seconds; raise check_timeout_minutes"
-            output += " in factory.json if the check needs longer\n"
-    log.write_text(output)
-    passed = process.returncode == 0
-    return CheckResult(command, passed, _excerpt(output), log)
+    """Run one check through the shell, killed after timeout seconds.
+
+    Its output goes straight to the log as it runs, so a watcher can follow it.
+    """
+    with (
+        log.open("wb") as sink,
+        subprocess.Popen(
+            command,
+            shell=True,
+            cwd=root,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        ) as process,
+    ):
+        timed_out = _wait(process, timeout)
+    if timed_out:
+        with log.open("a", encoding="utf-8") as sink:
+            sink.write(f"\nfactory: killed after {timeout:g} seconds; raise check_timeout_minutes")
+            sink.write(" in factory.json if the check needs longer\n")
+    output = log.read_text(encoding="utf-8", errors="replace")
+    return CheckResult(command, process.returncode == 0, _excerpt(output), log)
+
+
+def _wait(process: subprocess.Popen, timeout: float) -> bool:
+    """Wait for a check; kill it and return True if it outlives the timeout."""
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(process)
+        process.wait()
+        return True
+    return False
 
 
 def _kill_tree(process: subprocess.Popen) -> None:

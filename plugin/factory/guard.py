@@ -18,6 +18,7 @@ import fnmatch
 import json
 import re
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from factory import paths
@@ -125,17 +126,59 @@ def is_draft_spec(root: Path, path: str) -> bool:
     )
 
 
-def active_stage(root: Path) -> str:
-    """The stage of the one running job in this app, or '' when that is not clear."""
-    stages = []
+def running_job(root: Path) -> dict | None:
+    """The one running job in this app, or None when there is none or several."""
+    running = []
     for state in (root / ".factory" / "jobs").glob("*/job.json"):
         try:
             job = json.loads(state.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if job.get("status") == "running":
-            stages.append(job.get("stage") or "")
-    return stages[0] if len(stages) == 1 else ""
+            running.append(job)
+    return running[0] if len(running) == 1 else None
+
+
+def active_stage(root: Path) -> str:
+    """The stage of the one running job in this app, or '' when that is not clear."""
+    job = running_job(root)
+    return (job.get("stage") or "") if job else ""
+
+
+def activity_target(event: dict, root: Path) -> str:
+    """What a tool call touched, short: a repo path, or the start of a command."""
+    tool_input = event.get("tool_input") or {}
+    if event.get("tool_name") == "Bash":
+        return " ".join(str(tool_input.get("command", "")).split())[:120]
+    path = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
+    try:
+        return Path(path).resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path
+
+
+def record_activity(event: dict, denied: str | None) -> None:
+    """Append this tool call to the running job's activity log, for the live board.
+
+    Never fails the hook: a lost line is better than a blocked agent.
+    """
+    root = app_root(Path(event.get("cwd") or ".").resolve())
+    job = running_job(root) if root else None
+    if root is None or job is None:
+        return
+    line = {
+        "at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "stage": job.get("stage"),
+        "agent": agent_name(event.get("agent_type")) or "orchestrator",
+        "tool": event.get("tool_name", ""),
+        "target": activity_target(event, root),
+        "denied": denied,
+    }
+    try:
+        with (root / ".factory" / "jobs" / job["id"] / "activity.jsonl").open("a") as log:
+            log.write(json.dumps(line) + "\n")
+    except (OSError, KeyError):
+        return
 
 
 def reason_to_deny(path: str, agent: str, write: bool, draft_spec: bool = False) -> str | None:
@@ -211,6 +254,7 @@ def main(raw: str) -> int:
     """Read the hook event; print the reason and return 2 to block, else 0."""
     event = json.loads(raw)
     reason = decide(event)
+    record_activity(event, reason)
     if reason is not None:
         print(f"factory guard: {reason}", file=sys.stderr)
         return 2

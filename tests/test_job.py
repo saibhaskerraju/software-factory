@@ -313,3 +313,37 @@ def test_a_second_review_reads_the_fix_not_the_whole_job(app_repo: Path) -> None
     text = brief.read_text()
     assert "## Since your last review" in text
     assert f"git diff {reviewed}..HEAD" in text and "code-reviewer-r1.md" in text
+
+
+def test_a_note_reaches_the_next_agent(app_repo: Path) -> None:
+    start(app_repo)
+    job.note(app_repo, "0001-todo-list", "Keep the list sorted by due date.")
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    job.next_action(app_repo, "0001-todo-list")
+    brief = (app_repo / ".factory/jobs/0001-todo-list/brief-test-writer.md").read_text()
+    assert "(tests) Keep the list sorted by due date." in brief
+
+
+def test_an_abandoned_job_stops_for_good(app_repo: Path) -> None:
+    start(app_repo)
+    job.abandon(app_repo, "0001-todo-list", "wrong idea")
+    assert job.next_action(app_repo, "0001-todo-list") == {
+        "action": "abandoned",
+        "job": "0001-todo-list",
+        "reason": "wrong idea",
+    }
+    with pytest.raises(job.JobError, match="abandoned"):
+        job.note(app_repo, "0001-todo-list", "too late")
+
+
+def test_approve_plan_stops_the_job_after_the_plan(app_repo: Path) -> None:
+    settings = json.loads((app_repo / "factory.json").read_text())
+    settings.setdefault("factory", {})["approve_plan"] = True
+    commit_file(app_repo, "factory.json", json.dumps(settings))
+    start(app_repo)
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    after = job.complete(app_repo, "0001-todo-list", "plan")
+    assert after["status"] == "blocked" and "plan is ready" in after["blocked_reason"]
+    resumed = job.resume(app_repo, "0001-todo-list", "approved; keep it small")
+    assert (resumed["status"], resumed["stage"]) == ("running", "tests")
