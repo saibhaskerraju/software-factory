@@ -47,46 +47,6 @@ session uses:
 | `test-writer`, `builder`, `code-reviewer`, `ui-reviewer` | sonnet | the checks and the gate catch what they miss |
 | `retro` | haiku | it reads reports and runs `factoryctl lesson` |
 
-Three more things keep the token count down:
-
-- `factoryctl` prints one line of JSON, and a job as a short summary (id,
-  stage, queue, status, blocked reason, counters, branch). `factoryctl show <id>`
-  prints the whole record.
-- From review round 2, each reviewer's brief has "Since your last review": the
-  reviewer reads the fix (`git diff <reviewed>..HEAD`) and its own last findings,
-  not the whole job again.
-- Agents point at the app's `CLAUDE.md` files instead of repeating them.
-
-![Who decides what: you approve the spec in the app repo and start /factory:run. The orchestrator asks factoryctl next and complete; factoryctl writes job.json and the brief to the job state, which the stage agents read. Every tool call an agent makes passes the guard hook, which can deny it; agents commit to the app repo. factoryctl checks each stage's output in the app repo and runs the app checks.](docs/diagrams/architecture.svg)
-
-One build stage, call by call: what the orchestrator, `factoryctl`, the builder
-and the guard hook say to each other, and where a step is refused.
-
-![One build stage: the orchestrator runs factoryctl next, which writes the builder's brief and returns the agent and prompt. The builder's every Edit, Write or Bash call goes to the guard hook, which allows it or refuses with exit 2. The builder commits and replies DONE. The orchestrator runs factoryctl complete, which reads the files changed since the tests were written: with no test changed the job moves to the next stage, otherwise the step is refused with an error.](docs/diagrams/one-stage.svg)
-
-### What stops bad work
-
-- **Approval is a fingerprint.** Only `status: approved` specs start, and the
-  spec's hash is stored. Editing it mid-job blocks the job until
-  `factoryctl reapprove`.
-- **Layers are explicit.** The spec's `layers: [db, api, web]` must be a subset
-  of the app's `factory.json` layers. Stages and reviewers follow from them.
-- **Tests come first and stay put.** The test-writer may only change tests; the
-  builder may never change them. Enforced three times: a PreToolUse hook, the
-  stage check and the gate.
-- **The gate scan** blocks added `noqa`, `type: ignore`, `eslint-disable`,
-  `@ts-ignore`, `nosec`, coverage exclusions (`pragma: no cover`, `istanbul
-  ignore`), empty error handlers (`except: pass`, `catch {}`, also across two
-  lines), skipped/focused tests, deleted tests, anything shaped like a real
-  credential (private keys, AWS, GitHub, Slack and API secret keys) in any file,
-  and any change to locked paths (`azure-mcp/`, telemetry, `docs/specs/`,
-  `factory.json`, `.env.local`). Changes to CI, compose, Dockerfiles, Taskfile
-  and `CLAUDE.md` pass but are flagged for reviewers and listed in the PR.
-- **Loops end.** The same gate failure twice in a row (the same failing lines,
-  ignoring line numbers and timings), too many gate failures
-  (default 5) or too many review rounds (default 3) hand the job to a person.
-- **You merge.** The factory opens the PR; it never merges.
-
 ## Install
 
 Requires Claude Code, Python 3.12+ (or [uv](https://docs.astral.sh/uv/), which
@@ -203,33 +163,3 @@ Optional, in the app's `factory.json`:
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |
 | `docs/diagrams/` | The README's pictures: `draw.py` draws the factory floor (from `plugin/factory/floor.py`) and the job flow from the code; the `*.archgram.yaml` specs draw the architecture and the build stage |
-
-## Develop the factory
-
-```bash
-python3 -m pytest -q
-```
-
-`factoryctl` can be run by hand from an app repo:
-
-```bash
-sh /path/to/software-factory/plugin/py.sh /path/to/software-factory/plugin/factoryctl.py status
-```
-
-Redraw the pictures after changing stages, reviewers, agent models, loop limits
-or the code a diagram cites. `tests/test_diagrams.py` fails while the factory
-floor or the job flow is stale.
-
-```bash
-python3 docs/diagrams/draw.py
-```
-
-```bash
-npx --yes archgram@0.10.1 check docs/diagrams/architecture.archgram.yaml
-```
-
-```bash
-npx --yes archgram@0.10.1 build docs/diagrams/architecture.archgram.yaml
-```
-
-Do the same for `docs/diagrams/one-stage.archgram.yaml`.
