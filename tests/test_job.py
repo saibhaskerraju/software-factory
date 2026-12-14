@@ -347,3 +347,15 @@ def test_approve_plan_stops_the_job_after_the_plan(app_repo: Path) -> None:
     assert after["status"] == "blocked" and "plan is ready" in after["blocked_reason"]
     resumed = job.resume(app_repo, "0001-todo-list", "approved; keep it small")
     assert (resumed["status"], resumed["stage"]) == ("running", "tests")
+
+
+def test_a_docstring_names_a_criterion_as_the_template_asks(app_repo: Path) -> None:
+    start(app_repo)
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    job.complete(app_repo, "0001-todo-list", "plan")
+    tests = (
+        'def test_todo_created_when_title_given_returns_201():\n    """AC1: create."""\n\n\n'
+        'def test_todo_deleted_when_id_known_returns_204():\n    """AC2: delete."""\n'
+    )
+    commit_file(app_repo, "backend/tests/test_todos.py", tests)
+    assert job.complete(app_repo, "0001-todo-list", "tests")["stage"] == "build:db"
