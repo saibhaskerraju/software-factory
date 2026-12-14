@@ -152,7 +152,7 @@ Optional, in the app's `factory.json`:
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |

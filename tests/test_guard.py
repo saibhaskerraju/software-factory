@@ -118,6 +118,49 @@ def shell(root: Path, command: str, agent: str | None = None) -> dict:
         ("mv backend/app/a.py backend/app/b.py", "factory:builder", False),
         ("echo x > backend/app/a.py", "factory:planner", True),
         ("echo x > docs/plans/0001-x.md", "factory:planner", False),
+        # Seen in a real run: none of these writes a file the agent may not write.
+        (
+            ".venv/bin/python -m pytest -q backend/tests 2>&1 | tail -15",
+            "factory:test-writer",
+            False,
+        ),
+        ("find . -name CLAUDE.md 2>/dev/null && ls decision", "factory:planner", False),
+        (
+            'git add docs/plans && git commit -q -m "docs(plan): x\n\n'
+            'Co-Authored-By: A B 5.5 <noreply@example.com>"',
+            "factory:planner",
+            False,
+        ),
+        (
+            "cat > backend/tests/test_x.py <<'EOF'\nfrom app import main\nprint(1 > 0)\nEOF",
+            "factory:test-writer",
+            False,
+        ),
+        (
+            "cat > .factory/jobs/0001-x/reviews/code-reviewer-r1.md <<'EOF'\n"
+            "- backend/CLAUDE.md is followed\nVerdict: pass\nEOF",
+            "factory:code-reviewer",
+            False,
+        ),
+        (
+            'cd backend && ../.venv/bin/python -c "\nfrom app.main import app\n"',
+            "factory:security-reviewer",
+            False,
+        ),
+        # Still refused: each of these writes a file the agent may not write.
+        ("cat > backend/tests/test_x.py <<'EOF'\nx = 1\nEOF", "factory:builder", True),
+        ("bash <<'EOF'\necho x > backend/tests/test_x.py\nEOF", "factory:builder", True),
+        ("echo x 2>&1 > backend/app/a.py", "factory:planner", True),
+        ("echo x | tee -a backend/tests/test_x.py", "factory:builder", True),
+        ("sed -i -e 's/a/b/' backend/tests/test_x.py", "factory:builder", True),
+        ("cp /tmp/x backend/tests/test_x.py", "factory:builder", True),
+        ("git checkout -- backend/tests/test_x.py", "factory:builder", True),
+        ("python3 -c \"open('backend/tests/test_x.py', 'w')\"", "factory:builder", True),
+        ("dd if=/dev/zero of=factory.json", "factory:builder", True),
+        ("echo 'unbalanced > backend/tests/test_x.py", "factory:builder", True),
+        ("echo ok;\necho x > backend/tests/test_x.py", "factory:builder", True),
+        ("(cd backend && echo x > tests/test_x.py)", "factory:builder", True),
+        ('printf x > "backend/tests/test x.py"', "factory:builder", True),
     ],
 )
 def test_shell_writes_obey_the_same_rules(
