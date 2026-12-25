@@ -41,7 +41,7 @@ session uses:
 | Where | Model | Why |
 |-------|-------|-----|
 | `/factory:run`, `/factory:new` | sonnet | they relay; `factoryctl` makes every decision |
-| `/factory:status`, `/factory:resume`, `/factory:board` | haiku | they run one command |
+| `/factory:status`, `/factory:resume`, `/factory:revise`, `/factory:board` | haiku | they run one command |
 | `/factory:spec` | your session's | it writes the spec; mistakes there cost the most |
 | `planner`, `security-reviewer` | opus | one plan per job; security misses are the expensive ones |
 | `test-writer`, `builder`, `code-reviewer`, `ui-reviewer` | sonnet | the checks and the gate catch what they miss |
@@ -63,7 +63,7 @@ claude plugin install factory@software-factory
 ```
 
 Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
-`/factory:status`, `/factory:resume`, `/factory:board`. Install the `egm` plugin as well.
+`/factory:status`, `/factory:resume`, `/factory:revise`, `/factory:board`. Install the `egm` plugin as well.
 
 ## Use
 
@@ -123,14 +123,19 @@ factory floor from the README picture, live:
   "Send note" reaches the next agent's brief.
 
 The board decides nothing: it reads the job files, and its buttons call the
-same code as `factoryctl resume`, `note` and `abandon`. It listens on
+same code as `factoryctl resume`, `revise`, `note` and `abandon`. It listens on
 127.0.0.1 only, and every request needs the random token in the URL it prints.
 It is plain Python and one static page, with nothing to install. In a cloud
 session the page is on the cloud machine, not on your computer.
 
-To approve or reject each plan before any test is written, set
-`"approve_plan": true` (below): the job stops after the plan, and the board's
-"Resume" approves it and "Abandon" rejects it.
+To read each plan before any test is written, set `"approve_plan": true`
+(below). The job stops after the plan, and you pick one of three answers, on the
+board or as a command:
+
+- approve it: `/factory:resume <id> <notes>`;
+- send it back: `/factory:revise <id> <what to change>`. The planner reworks the
+  plan and the job stops for you again;
+- reject it: "Abandon" on the board, or `factoryctl abandon <id> <reason>`.
 
 ### Per-app settings
 
@@ -146,6 +151,17 @@ Optional, in the app's `factory.json`:
 }
 ```
 
+A setting with an unknown name or a wrong value stops the factory with the reason,
+so a typo such as `aprove_plan` is never ignored.
+
+### When the guard cannot run
+
+The guard hook checks every edit, read and shell command. If it crashes, times
+out or finds no Python 3.12+, the tool call is blocked, not let through. This
+holds in every folder while the plugin is enabled. Blocking a guard that cannot
+start needs Claude Code 2.1.295 or later. To get out, install Python from your
+own terminal, or run `claude plugin disable factory@software-factory`.
+
 ## Layout
 
 | Path | Purpose |
@@ -156,7 +172,7 @@ Optional, in the app's `factory.json`:
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
-| `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume`, `board` |
+| `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume`, `revise`, `board` |
 | `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write and Bash |
 | `plugin/templates/spec.md` | The spec template |

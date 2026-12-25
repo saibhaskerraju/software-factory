@@ -104,6 +104,7 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "stage_start": head,
         "status": "running",
         "blocked_reason": None,
+        "plan_review": None,  # "waiting" for a person, or "revise" while the plan is reworked
         "tests_commit": None,
         "gate_failures": 0,
         "last_gate_signature": None,
@@ -218,6 +219,7 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
         raise JobError(f"job is at stage '{job['stage']}', not '{stage}'")
     if stage == "review":
         return _complete_review(root, job)
+    needs_approval = stage == "plan" and _plan_needs_approval(root, job)
     if not git.is_clean(root):
         raise JobError("commit the stage's work first; the working tree is not clean")
     CHECKS[_kind(stage)](root, job)
@@ -225,18 +227,25 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
         job["tests_commit"] = git.head(root)
     _event(job, "completed")
     _advance(root, job)
-    if stage == "plan" and config.load(root).approve_plan:
+    if needs_approval:
         _wait_for_plan_approval(job)
         save(root, job)
     return job
 
 
+def _plan_needs_approval(root: Path, job: dict) -> bool:
+    """True with approve_plan set, and for a plan a person sent back, whatever the setting."""
+    return config.load(root).approve_plan or job.get("plan_review") == "revise"
+
+
 def _wait_for_plan_approval(job: dict) -> None:
-    """With approve_plan set, a person reads the plan before any test is written."""
+    """A person reads the plan before any test is written."""
+    job["plan_review"] = "waiting"
     _block(
         job,
         f"the plan is ready for you: read {plan_path(job['id']).as_posix()}. Approve it with "
-        f"/factory:resume {job['id']} <notes>, or reject it with "
+        f"/factory:resume {job['id']} <notes>, send it back with "
+        f"/factory:revise {job['id']} <what to change>, or reject it with "
         f"factoryctl abandon {job['id']} <reason>",
     )
 
@@ -255,6 +264,18 @@ def _check_plan(root: Path, job: dict) -> None:
         raise JobError(f"the plan does not map these criteria to tests: {', '.join(missing)}")
     if "## Tasks" not in text:
         raise JobError("the plan needs a '## Tasks' section")
+    if job.get("plan_review") == "revise":
+        _check_plan_changed(root, job)
+
+
+def _check_plan_changed(root: Path, job: dict) -> None:
+    """A plan sent back must come back different."""
+    path = plan_path(job["id"]).as_posix()
+    if path not in git.changed_files(root, job["stage_start"]):
+        raise JobError(
+            f"a person asked for changes to the plan, but {path} is the same; make the changes "
+            "listed in the brief and commit, or report BLOCKED with the reason"
+        )
 
 
 def _check_tests(root: Path, job: dict) -> None:
@@ -452,11 +473,27 @@ def resume(root: Path, job_id: str, note: str) -> dict:
     if job["status"] != "blocked":
         raise JobError("job is not blocked")
     job["status"], job["blocked_reason"] = "running", None
+    if job.get("plan_review") == "waiting":
+        job["plan_review"] = None
     job["notes"].append({"text": note, "stage": job["stage"], "spent": False})
     if job["stage"] == "gate":
         job["gate_failures"], job["last_gate_signature"] = 0, None
     _event(job, "resumed", note)
     save(root, job)
+    return job
+
+
+def revise(root: Path, job_id: str, changes: str) -> dict:
+    """A person read the plan and wants changes: the planner reworks it, then they read it again."""
+    job = load(root, job_id)
+    if job["status"] != "blocked" or job.get("plan_review") != "waiting":
+        raise JobError("no plan is waiting for approval; answer a block with: factoryctl resume")
+    if not changes.strip():
+        raise JobError("say what to change in the plan")
+    job.update(status="running", blocked_reason=None, plan_review="revise")
+    job["notes"].append({"text": changes, "stage": "plan", "spent": False})
+    _event(job, "plan-sent-back", changes)
+    _goto(root, job, routing.stages(tuple(job["layers"])))
     return job
 
 
@@ -481,6 +518,7 @@ def reapprove(root: Path, job_id: str) -> dict:
         criteria=list(spec.criteria),
         status="running",
         blocked_reason=None,
+        plan_review=None,
         tests_commit=None,
     )
     _event(job, "reapproved")
@@ -510,7 +548,7 @@ def write_brief(root: Path, job: dict, agent: str) -> Path:
         f"- Branch: {job['branch']} (base {job['base'][:12]})",
         "",
         "## Your task",
-        STAGE_TASKS.get(_kind(job["stage"]), "").format(
+        STAGE_TASKS.get(_task(job), "").format(
             layer=job["stage"].partition(":")[2],
             review=review_path(job, agent).as_posix(),
             base=job["base"],
@@ -520,6 +558,13 @@ def write_brief(root: Path, job: dict, agent: str) -> Path:
     path = job_dir(root, job["id"]) / f"brief-{agent}.md"
     path.write_text("\n".join(lines) + "\n")
     return path
+
+
+def _task(job: dict) -> str:
+    """Which of STAGE_TASKS the job's stage asks for."""
+    if job["stage"] == "plan" and job.get("plan_review") == "revise":
+        return "revise-plan"
+    return _kind(job["stage"])
 
 
 def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
@@ -562,6 +607,8 @@ def _since_last_review(job: dict, reviewer: str) -> list[str]:
 
 STAGE_TASKS = {
     "plan": "Write the plan for this spec to the plan path, then commit it.",
+    "revise-plan": "A person read your plan and wants changes: see 'Answers from a person' below. "
+    "Edit the plan at the plan path to make every change asked for, keep the rest, then commit it.",
     "tests": "Write failing tests for every acceptance criterion as the plan maps them, "
     "then commit them. Change only test files.",
     "fix-tests": "Fix the tests the gate or the reviewers found wrong or missing, "

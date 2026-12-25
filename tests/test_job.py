@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from conftest import commit_file, git, spec_text
-from factory import finish, gate, job
+from factory import config, finish, gate, job
 
 SPEC = Path("docs/specs/0001-todo-list/spec.md")
 PLAN = "# Plan\n\n## Criteria to tests\nAC1 AC2\n\n## Tasks\n1. do it\n"
@@ -337,13 +337,18 @@ def test_an_abandoned_job_stops_for_good(app_repo: Path) -> None:
         job.note(app_repo, "0001-todo-list", "too late")
 
 
-def test_approve_plan_stops_the_job_after_the_plan(app_repo: Path) -> None:
-    settings = json.loads((app_repo / "factory.json").read_text())
+def plan_waiting_for_approval(root: Path) -> dict:
+    """A job stopped after its plan, in an app that sets approve_plan."""
+    settings = json.loads((root / "factory.json").read_text())
     settings.setdefault("factory", {})["approve_plan"] = True
-    commit_file(app_repo, "factory.json", json.dumps(settings))
-    start(app_repo)
-    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
-    after = job.complete(app_repo, "0001-todo-list", "plan")
+    commit_file(root, "factory.json", json.dumps(settings))
+    start(root)
+    commit_file(root, "docs/plans/0001-todo-list.md", PLAN)
+    return job.complete(root, "0001-todo-list", "plan")
+
+
+def test_approve_plan_stops_the_job_after_the_plan(app_repo: Path) -> None:
+    after = plan_waiting_for_approval(app_repo)
     assert after["status"] == "blocked" and "plan is ready" in after["blocked_reason"]
     resumed = job.resume(app_repo, "0001-todo-list", "approved; keep it small")
     assert (resumed["status"], resumed["stage"]) == ("running", "tests")
@@ -359,3 +364,50 @@ def test_a_docstring_names_a_criterion_as_the_template_asks(app_repo: Path) -> N
     )
     commit_file(app_repo, "backend/tests/test_todos.py", tests)
     assert job.complete(app_repo, "0001-todo-list", "tests")["stage"] == "build:db"
+
+
+def test_a_plan_sent_back_is_reworked_then_waits_again(app_repo: Path) -> None:
+    plan_waiting_for_approval(app_repo)
+    sent_back = job.revise(app_repo, "0001-todo-list", "Use soft deletes.")
+    assert (sent_back["status"], sent_back["stage"]) == ("running", "plan")
+    assert sent_back["queue"] == job.routing.stages(("db", "api", "web"))[1:]
+    assert job.next_action(app_repo, "0001-todo-list")["agent"] == "planner"
+    brief = (app_repo / ".factory/jobs/0001-todo-list/brief-planner.md").read_text()
+    assert "Use soft deletes." in brief and "Edit the plan" in brief
+    with pytest.raises(job.JobError, match="is the same"):
+        job.complete(app_repo, "0001-todo-list", "plan")
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN + "Soft deletes.\n")
+    again = job.complete(app_repo, "0001-todo-list", "plan")
+    assert (again["status"], again["plan_review"]) == ("blocked", "waiting")
+    approved = job.resume(app_repo, "0001-todo-list", "good")
+    assert (approved["stage"], approved["plan_review"]) == ("tests", None)
+
+
+def test_a_planner_question_while_revising_keeps_the_revision(app_repo: Path) -> None:
+    plan_waiting_for_approval(app_repo)
+    job.revise(app_repo, "0001-todo-list", "Use soft deletes.")
+    job.block(app_repo, "0001-todo-list", "BLOCKED: for how long?")
+    assert job.resume(app_repo, "0001-todo-list", "30 days")["plan_review"] == "revise"
+
+
+def test_revise_needs_a_waiting_plan_and_a_change(app_repo: Path) -> None:
+    start(app_repo)
+    job.block(app_repo, "0001-todo-list", "which order?")
+    with pytest.raises(job.JobError, match="no plan is waiting"):
+        job.revise(app_repo, "0001-todo-list", "x")
+
+
+def test_revise_refuses_an_empty_change(app_repo: Path) -> None:
+    plan_waiting_for_approval(app_repo)
+    with pytest.raises(job.JobError, match="say what to change"):
+        job.revise(app_repo, "0001-todo-list", " ")
+
+
+def test_a_bad_setting_stops_the_plan_before_it_moves_on(app_repo: Path) -> None:
+    start(app_repo)
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
+    manifest = {"name": "todo", "layers": ["api"], "factory": {"aprove_plan": True}}
+    commit_file(app_repo, "factory.json", json.dumps(manifest))
+    with pytest.raises(config.ConfigError, match="approve_plan"):
+        job.complete(app_repo, "0001-todo-list", "plan")
+    assert job.load(app_repo, "0001-todo-list")["stage"] == "plan"
