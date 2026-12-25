@@ -6,6 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+# approve_plan: stop only for a plan that changes something listed in impact.AREAS.
+WHEN_IT_MATTERS = "when_it_matters"
+
 
 class ConfigError(Exception):
     """factory.json is missing or invalid."""
@@ -21,7 +24,11 @@ class AppConfig:
     max_gate_failures: int = 5
     max_review_rounds: int = 3
     check_timeout_minutes: int = 30
-    approve_plan: bool = False
+    approve_plan: bool | str = WHEN_IT_MATTERS
+
+
+def _is_approval(value: object) -> bool:
+    return isinstance(value, bool) or value == WHEN_IT_MATTERS
 
 
 def _is_count(value: object) -> bool:
@@ -42,7 +49,7 @@ SETTINGS: dict[str, tuple[Callable[[object], bool], str]] = {
     "max_gate_failures": (_is_count, "a whole number of 1 or more"),
     "max_review_rounds": (_is_count, "a whole number of 1 or more"),
     "check_timeout_minutes": (_is_count, "a whole number of 1 or more"),
-    "approve_plan": (lambda value: isinstance(value, bool), "true or false"),
+    "approve_plan": (_is_approval, f"true, false or {WHEN_IT_MATTERS!r}"),
 }
 
 

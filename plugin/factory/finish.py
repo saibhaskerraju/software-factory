@@ -35,8 +35,9 @@ def _record_spec(root: Path, job: dict) -> None:
         "id": job["id"],
         "title": job["title"],
         "spec": job["spec"],
-        "plan": str(record.plan_path(job["id"])),
     }
+    if not record.is_fix(job):
+        entry["plan"] = str(record.plan_path(job["id"]))
     manifest["specs"] = [s for s in manifest.get("specs", []) if s["id"] != job["id"]] + [entry]
     path.write_text(json.dumps(manifest, indent=2) + "\n")
     git.run(root, "add", "factory.json")
@@ -54,7 +55,7 @@ def pr_body(root: Path, job: dict) -> str:
         f"## {job['id']}: {job['title']}",
         "",
         f"- Spec: `{job['spec']}`",
-        f"- Plan: `{record.plan_path(job['id'])}`",
+        f"- Plan: {_plan(job)}",
         f"- Layers: {', '.join(job['layers'])}",
         f"- Gate: passed after {job['gate_failures']} failed run(s)",
         f"- Review rounds: {job['review_round']}",
@@ -75,6 +76,10 @@ def pr_body(root: Path, job: dict) -> str:
         ]
     lines += ["", f"Files changed: {len(git.changed_files(root, job['base']))}"]
     return "\n".join(lines) + "\n"
+
+
+def _plan(job: dict) -> str:
+    return "none (small fix)" if record.is_fix(job) else f"`{record.plan_path(job['id'])}`"
 
 
 def _coverage(root: Path, job: dict) -> list[str]:

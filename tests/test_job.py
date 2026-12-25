@@ -9,7 +9,8 @@ from conftest import commit_file, git, spec_text
 from factory import checks, config, finish, gate, job, record
 
 SPEC = Path("docs/specs/0001-todo-list/spec.md")
-PLAN = "# Plan\n\n## Criteria to tests\nAC1 AC2\n\n## Tasks\n1. do it\n"
+NOTHING = "\n## Needs approval\n- Database: none\n- Public API: none\n- Dependencies: none\n"
+PLAN = "# Plan\n\n## Criteria to tests\nAC1 AC2\n\n## Tasks\n1. do it\n" + NOTHING
 TESTS = "def test_ac1():\n    assert True\n\n\ndef test_ac2():\n    assert True\n"
 
 

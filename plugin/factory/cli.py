@@ -73,6 +73,7 @@ def _spec_summary(path: Path, draft: bool = False) -> dict:
         "id": found.id,
         "title": found.title,
         "app": found.app,
+        "type": found.type,
         "layers": list(found.layers),
         "criteria": list(found.criteria),
         "open_questions": spec.open_questions(path),

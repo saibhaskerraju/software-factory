@@ -70,3 +70,10 @@ def test_refuses_a_draft_spec(tmp_path: Path) -> None:
     path.write_text(spec_text(status="draft"))
     with pytest.raises(Exception, match="not approved"):
         new.create(path, "someone", tmp_path)
+
+
+def test_refuses_to_start_an_app_with_a_fix(tmp_path: Path) -> None:
+    path = tmp_path / "spec.md"
+    path.write_text(spec_text(status="approved\ntype: fix"))
+    with pytest.raises(new.NewAppError, match="starts with a feature"):
+        new.create(path, "someone", tmp_path)

@@ -33,6 +33,8 @@ def _run(cwd: Path, *args: str) -> str:
 def create(inbox_spec: Path, owner: str, workdir: Path, template: str = DEFAULT_TEMPLATE) -> Path:
     """Validate the spec, create <owner>/<app> from the template, init it, add the spec."""
     spec = spec_mod.load(inbox_spec)
+    if spec.type == "fix":
+        raise NewAppError("a new app starts with a feature: set 'type: feature' in the spec")
     target = workdir / spec.app
     if target.exists():
         raise NewAppError(f"{target} exists; pick another folder or app name")

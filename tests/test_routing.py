@@ -31,3 +31,7 @@ def test_agents_for_stages() -> None:
         "builder",
         "test-writer",
     ]
+
+
+def test_a_small_fix_has_no_plan_stage() -> None:
+    assert routing.stages(("api",), "fix") == ["tests", "build:api", "gate", "review", "finish"]

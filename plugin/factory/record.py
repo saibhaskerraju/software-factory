@@ -26,6 +26,11 @@ def review_path(job: dict, reviewer: str, round_: int | None = None) -> Path:
     return JOBS_DIR / job["id"] / "reviews" / f"{reviewer}-r{round_}.md"
 
 
+def is_fix(job: dict) -> bool:
+    """A small fix: it has no plan. A job file from before job types is a feature."""
+    return job.get("type") == "fix"
+
+
 def note_text(note: object) -> str:
     """An answer's text. A note from an older job file is a plain string."""
     return note["text"] if isinstance(note, dict) else str(note)

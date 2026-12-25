@@ -33,7 +33,7 @@ ACTIONS = {
     "abandon": job_mod.abandon,
 }
 SHOWN = ("id", "title", "stage", "queue", "status", "blocked_reason", "gate_failures")
-SHOWN += ("review_round", "branch", "layers", "notes", "plan_review")
+SHOWN += ("review_round", "branch", "layers", "notes", "plan_review", "change_review")
 TAIL = 40
 POLL_SECONDS, HEARTBEAT_SECONDS = 0.5, 15.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")

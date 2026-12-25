@@ -1,6 +1,7 @@
 """The job state machine. It is the only writer of job.json.
 
-A job moves plan -> tests -> build:<layer>... -> gate -> review -> finish.
+A job moves plan -> tests -> build:<layer>... -> gate -> review -> finish; a small
+fix has no plan. Before the gate, a change only a person may decide on stops the job.
 Failures insert fix stages; caps and repeated failures hand the job to a person.
 Agents report back through the orchestrator; `checks` decides whether their
 work lets a job move on, and `brief` writes what each agent reads.
@@ -63,11 +64,12 @@ def start(root: Path, spec_path: Path) -> dict:
 
 def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
     """Initial state of a job: first stage, queue, counters and empty history."""
-    stages = routing.stages(spec.layers)
+    stages = routing.stages(spec.layers, spec.type)
     head = git.head(root)
     return {
         "id": spec.id,
         "title": spec.title,
+        "type": spec.type,
         "spec": spec.path.relative_to(root).as_posix(),
         "fingerprint": spec.fingerprint,
         "layers": list(spec.layers),
@@ -81,6 +83,8 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "status": "running",
         "blocked_reason": None,
         "plan_review": None,  # "waiting" for a person, or "revise" while the plan is reworked
+        "change_review": [],  # changes in the diff that wait for a person
+        "approved_changes": [],
         "tests_commit": None,
         "gate_failures": 0,
         "last_gate_signature": None,
@@ -193,34 +197,61 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
         raise record.JobError(f"job is at stage '{job['stage']}', not '{stage}'")
     if stage == "review":
         return _complete_review(root, job)
-    needs_approval = stage == "plan" and _plan_needs_approval(root, job)
     if not git.is_clean(root):
         raise record.JobError("commit the stage's work first; the working tree is not clean")
     checks.CHECKS[record.kind(stage)](root, job)
+    needs_approval = stage == "plan" and _plan_needs_approval(root, job)
+    undecided = _undecided_changes(root, job) if job["queue"][0] == "gate" else []
     if stage in ("tests", "fix-tests"):
         job["tests_commit"] = git.head(root)
     _event(job, "completed")
     _advance(root, job)
     if needs_approval:
-        _wait_for_plan_approval(job)
+        _wait_for_plan_approval(job, checks.plan_impact(root, job))
+        save(root, job)
+    elif undecided:
+        _wait_for_change_approval(job, undecided)
         save(root, job)
     return job
 
 
 def _plan_needs_approval(root: Path, job: dict) -> bool:
-    """True with approve_plan set, and for a plan a person sent back, whatever the setting."""
-    return config.load(root).approve_plan or job.get("plan_review") == "revise"
+    """True for a plan a person sent back; otherwise as the app's approve_plan says."""
+    setting = config.load(root).approve_plan
+    if setting == config.WHEN_IT_MATTERS:
+        setting = bool(checks.plan_impact(root, job))
+    return bool(setting) or job.get("plan_review") == "revise"
 
 
-def _wait_for_plan_approval(job: dict) -> None:
+def _undecided_changes(root: Path, job: dict) -> list[str]:
+    """Changes that need a person now. A feature in an app with approve_plan off has none."""
+    if not record.is_fix(job) and config.load(root).approve_plan is False:
+        return []
+    return checks.unapproved_changes(root, job)
+
+
+def _wait_for_plan_approval(job: dict, areas: list[str]) -> None:
     """A person reads the plan before any test is written."""
+    changes = f"It changes: {', '.join(areas)}. " if areas else ""
     job["plan_review"] = "waiting"
     _block(
         job,
         f"the plan is ready for you: read {record.plan_path(job['id']).as_posix()}. "
-        f"Approve it with /factory:resume {job['id']} <notes>, send it back with "
+        f"{changes}Approve it with /factory:resume {job['id']} <notes>, send it back with "
         f"/factory:revise {job['id']} <what to change>, or reject it with "
         f"factoryctl abandon {job['id']} <reason>",
+    )
+
+
+def _wait_for_change_approval(job: dict, areas: list[str]) -> None:
+    """A person decides on what no approved plan announced, before the gate runs."""
+    job["change_review"] = areas
+    why = "this is a small fix" if record.is_fix(job) else "the plan did not say so"
+    _block(
+        job,
+        f"the job changes: {', '.join(areas)}, but {why}. Read the diff from {job['base'][:12]}. "
+        f"Approve it with /factory:resume {job['id']} <notes>, or stop with "
+        f"factoryctl abandon {job['id']} <reason> and write a new spec",
     )
 
 
@@ -314,14 +345,24 @@ def resume(root: Path, job_id: str, note: str) -> dict:
     if job["status"] != "blocked":
         raise record.JobError("job is not blocked")
     job["status"], job["blocked_reason"] = "running", None
-    if job.get("plan_review") == "waiting":
-        job["plan_review"] = None
+    approved_change = _approve_waiting(root, job)
     job["notes"].append({"text": note, "stage": job["stage"], "spent": False})
-    if job["stage"] == "gate":
+    if job["stage"] == "gate" and not approved_change:
         job["gate_failures"], job["last_gate_signature"] = 0, None
     _event(job, "resumed", note)
     save(root, job)
     return job
+
+
+def _approve_waiting(root: Path, job: dict) -> bool:
+    """Record what this answer approves; True if it was a change in the diff."""
+    if job.get("plan_review") == "waiting":
+        job["plan_review"] = None
+        job["approved_changes"] = checks.plan_impact(root, job)
+    waiting = job.get("change_review", [])
+    job["approved_changes"] = [*job.get("approved_changes", []), *waiting]
+    job["change_review"] = []
+    return bool(waiting)
 
 
 def revise(root: Path, job_id: str, changes: str) -> dict:
@@ -351,21 +392,24 @@ def wait_for_person(root: Path, job_id: str, seconds: float, poll: float = 2.0) 
 
 
 def reapprove(root: Path, job_id: str) -> dict:
-    """Accept an edited spec: validate it again and restart from the plan."""
+    """Accept an edited spec: validate it again and restart from the first stage."""
     job = load(root, job_id)
     spec = spec_mod.load(root / job["spec"])
     if not git.is_clean(root):
         raise record.JobError("commit the edited spec first")
     job.update(
         fingerprint=spec.fingerprint,
+        type=spec.type,
         criteria=list(spec.criteria),
         status="running",
         blocked_reason=None,
         plan_review=None,
+        change_review=[],
+        approved_changes=[],
         tests_commit=None,
     )
     _event(job, "reapproved")
-    _goto(root, job, routing.stages(tuple(job["layers"])))
+    _goto(root, job, routing.stages(tuple(job["layers"]), spec.type))
     return job
 
 

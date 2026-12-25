@@ -1,7 +1,7 @@
 ---
 name: spec
-description: Turn a finished EGM design doc into a factory spec draft (front matter, numbered acceptance criteria, layer sections), filed in the inbox for a new app or in docs/specs for an existing one. Use after /egm:egm-draft and its reviews, when the user says /factory:spec.
-argument-hint: <EGM design doc, e.g. design_draft.md> [slug]
+description: Turn a finished EGM design doc into a factory spec draft (front matter, numbered acceptance criteria, layer sections), filed in the inbox for a new app or in docs/specs for an existing one. Also drafts a small fix straight from a description. Use after /egm:egm-draft and its reviews, or for a small fix, when the user says /factory:spec.
+argument-hint: <EGM design doc, e.g. design_draft.md | what to fix> [slug]
 disable-model-invocation: true
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(mkdir *), Bash(mv *), Bash(ls *), Read, Write, Glob
 ---
@@ -18,6 +18,8 @@ own choice: ask, or put it under "Open questions". You never approve a spec.
 
 - The design doc from `$ARGUMENTS` (ask for its path if none was given), and the
   `concepts_brief.md` next to it if there is one.
+- If `$ARGUMENTS` describes a small change to this app instead of naming a file,
+  that description is the design doc: skip EGM and write a spec with `type: fix`.
 - The spec format: `${CLAUDE_PLUGIN_ROOT}/templates/spec.md`.
 - If `factory.json` exists here, this is an existing app: read it for the app
   name and its layers. A spec may only use layers the app has.
@@ -30,6 +32,9 @@ Ask the user, one short message, only for what the design doc does not state:
 - **layers**: which of `db`, `api`, `web`. Suggest them from the design (tables →
   db, endpoints → api, screens → web) and let the user confirm.
   `web` with `db` needs `api`.
+- **type**: `feature`, or `fix` for a small change to an existing app that touches
+  no table, endpoint contract or dependency. A fix skips the plan stage. When
+  unsure, ask; a new app is always a `feature`.
 - **slug**: 2-4 words for the id, e.g. `basic-calculator`.
 
 ## 3. Write the draft
@@ -37,7 +42,7 @@ Ask the user, one short message, only for what the design doc does not state:
 Get the draft path with `factoryctl spec-draft-path` and write the spec there,
 following the template exactly:
 
-- Front matter: `title`, `app`, `layers`, `template: saibhaskerraju/fullstack`.
+- Front matter: `title`, `app`, `type`, `layers`, `template: saibhaskerraju/fullstack`.
   Leave out `id` and `status`; the factory sets them.
 - **Goal**, **User stories**: from the design doc.
 - **Acceptance criteria**: AC1..ACn without gaps. One observable, testable
@@ -45,7 +50,8 @@ following the template exactly:
   messages, values). Split vague requirements; turn each requirement of the
   design doc into at least one criterion and drop none.
 - **Data model** (db), **API** (api), **Screens** (web): only for the chosen
-  layers, with the detail the design doc gives.
+  layers, with the detail the design doc gives. A `fix` may leave these and
+  "User stories" out.
 - **Out of scope**: the design doc's non-goals.
 - **Open questions**: anything the design doc leaves undecided that a builder
   would need. Empty if none.
@@ -57,13 +63,13 @@ next id, sets `status: draft` and writes `inbox/<app>/<id>/spec.md` (new app) or
 `docs/specs/<id>/spec.md` (existing app). If it refuses, fix the draft and run
 it again; never write the spec file yourself.
 
-Then move the EGM files (design doc, `concepts_brief.md`, review reports) into
+If there are EGM files, move them (design doc, `concepts_brief.md`, review reports) into
 `<spec folder>/egm/` with `mkdir` and `mv`, after listing them to the user.
 
 ## 5. Hand over
 
 Tell the user:
-- the spec path, the layers and the number of criteria;
+- the spec path, the type, the layers and the number of criteria;
 - each open question, if `open_questions` is not empty;
 - next: optionally `/egm:egm-review <spec path>` and `/egm:egm-resolve` on the
   spec itself; then read it, clear "Open questions", set `status: approved`

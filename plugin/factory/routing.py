@@ -1,4 +1,4 @@
-"""Which stages and reviewers a job gets, decided from its layers."""
+"""Which stages and reviewers a job gets, decided from its type and layers."""
 
 BUILD_ORDER = ("db", "api", "web")
 
@@ -8,9 +8,10 @@ def build_stages(layers: tuple[str, ...]) -> list[str]:
     return [f"build:{layer}" for layer in BUILD_ORDER if layer in layers]
 
 
-def stages(layers: tuple[str, ...]) -> list[str]:
-    """The forward path of a job; fix stages are inserted on failure."""
-    return ["plan", "tests", *build_stages(layers), "gate", "review", "finish"]
+def stages(layers: tuple[str, ...], type_: str = "feature") -> list[str]:
+    """The forward path of a job; a small fix has no plan. Fix stages are inserted on failure."""
+    plan = [] if type_ == "fix" else ["plan"]
+    return [*plan, "tests", *build_stages(layers), "gate", "review", "finish"]
 
 
 def reviewers(layers: tuple[str, ...]) -> list[str]:

@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from factory import git, paths, record, slop
+from factory import git, impact, paths, record, slop
 
 VERDICT = re.compile(r"Verdict:\s*(pass|fail-tests|fail)", re.IGNORECASE)
 
@@ -26,8 +26,28 @@ def _check_plan(root: Path, job: dict) -> None:
         )
     if "## Tasks" not in text:
         raise record.JobError("the plan needs a '## Tasks' section")
+    _declared(text)
     if job.get("plan_review") == "revise":
         _check_plan_changed(root, job)
+
+
+def _declared(plan: str) -> list[str]:
+    try:
+        return impact.declared(plan)
+    except impact.ImpactError as error:
+        raise record.JobError(str(error)) from error
+
+
+def plan_impact(root: Path, job: dict) -> list[str]:
+    """What the job's plan says it changes that a person decides on."""
+    path = root / record.plan_path(job["id"])
+    return _declared(path.read_text(encoding="utf-8"))
+
+
+def unapproved_changes(root: Path, job: dict) -> list[str]:
+    """What the job's diff changes that a person decides on and has not approved."""
+    found = impact.changed(git.changed_files(root, job["base"]))
+    return [area for area in found if area not in job.get("approved_changes", [])]
 
 
 def _check_plan_changed(root: Path, job: dict) -> None:

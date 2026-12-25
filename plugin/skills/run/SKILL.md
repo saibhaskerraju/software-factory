@@ -61,7 +61,8 @@ answers from the live board (`/factory:board`), or after 9 minutes.
 
 - If the job's `status` is `running` again, go back to step 2.
 - Otherwise stop. The user answers with `/factory:resume <id> <answer>`, sends a
-  plan that waits for approval back with `/factory:revise <id> <changes>`, or edits
+  plan that waits for approval back with `/factory:revise <id> <changes>`, stops
+  the job with `factoryctl abandon <id> <reason>`, or edits
   and recommits the spec and runs `factoryctl reapprove <id>`, then
   `/factory:run <id>`.
 

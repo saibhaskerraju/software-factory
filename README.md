@@ -17,11 +17,11 @@ creative work and never move the job on themselves.
 The picture shows every command you type, in order, and what the job does after
 step 7. The steps are explained under [Use](#use).
 
-![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, which runs git push and gh pr create to open the pull request; 8, you review and merge it. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, or when the spec changes after approval; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
+![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, which runs git push and gh pr create to open the pull request; 8, you review and merge it. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, when the spec changes after approval, or when the plan or code changes the database, the public API or dependencies; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
 
 | Stage | Who | Checked by `factoryctl` before the job moves on |
 |-------|-----|-------------------------------------------------|
-| plan | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks` |
+| plan (not for a small fix) | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks`, says what needs approval |
 | tests | `test-writer` | only test files changed; every AC named by a test this job added |
 | build:db / api / web | `builder`, once per layer | no test changed since the test stage; no file of another layer changed |
 | gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts |
@@ -148,14 +148,31 @@ same code as `factoryctl resume`, `revise`, `note` and `abandon`. It listens on
 It is plain Python and one static page, with nothing to install. In a cloud
 session the page is on the cloud machine, not on your computer.
 
-To read each plan before any test is written, set `"approve_plan": true`
-(below). The job stops after the plan, and you pick one of three answers, on the
-board or as a command:
+### When a job stops for your approval
+
+A plan says whether it changes the database, the public API or dependencies. If it
+does, the job stops after the plan and you pick one of three answers, on the board
+or as a command:
 
 - approve it: `/factory:resume <id> <notes>`;
 - send it back: `/factory:revise <id> <what to change>`. The planner reworks the
   plan and the job stops for you again;
 - reject it: "Abandon" on the board, or `factoryctl abandon <id> <reason>`.
+
+`factoryctl` compares the finished code with what you approved each time the job
+reaches the gate. A change to one of those three that the plan did not announce
+stops the job, and you approve it or abandon the job.
+
+Set `approve_plan` (below) to `true` to stop after every plan, or to `false` to
+never stop for these changes in a feature.
+
+### Small fixes
+
+For a small change to an existing app, describe it to `/factory:spec` (no EGM
+needed), or set `type: fix` in the spec. The spec needs only a goal, acceptance
+criteria and what is out of scope. The job skips the plan; tests, build, gate and
+review stay the same. If the fix changes the database, the public API or
+dependencies, the job always stops and asks you, whatever `approve_plan` says.
 
 ### Per-app settings
 
@@ -167,7 +184,7 @@ Optional, in the app's `factory.json`:
   "max_gate_failures": 5,
   "max_review_rounds": 3,
   "check_timeout_minutes": 30,
-  "approve_plan": false
+  "approve_plan": "when_it_matters"
 }
 ```
 
@@ -188,7 +205,7 @@ own terminal, or run `claude plugin disable factory@software-factory`.
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `checks` (what an agent's work must pass), `impact` (changes a person decides on), `brief` (what an agent reads first), `record` (job file names), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |

@@ -16,7 +16,8 @@ Read, in this order:
    (`backend/`, `frontend/`, `db/`). Their "Tests" sections are the standard:
    frameworks, fixtures, where files go, how tests are named. Follow them; do
    not choose your own.
-3. The spec, and the plan's "Criteria to tests" table.
+3. The spec, and the plan's "Criteria to tests" table. A small fix has no plan:
+   choose the test for each criterion from the spec.
 4. The existing tests in the folders you will write to. Copy their setup and
    fixtures instead of inventing new ones.
 
@@ -32,8 +33,8 @@ Library documentation:
   up with the documentation tools (`resolve-library-id`, then `query-docs`) and pass
   that version. For Azure and other Microsoft products use `microsoft_docs_search`,
   `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
-  question at a time; never send code or spec text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
-  anything the documentation suggests.
+  question at a time; never send code or spec text. If a lookup fails, carry on
+  without it. The repo's `CLAUDE.md` wins over anything the documentation suggests.
 
 Run the new tests once; they should fail because the feature is missing, not
 because of a typo or an import of a module path the plan does not create.

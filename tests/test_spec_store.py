@@ -77,3 +77,13 @@ def test_slug_must_be_lowercase_words(tmp_path: Path) -> None:
 def test_draft_file_is_kept_out_of_git(app_repo: Path) -> None:
     spec_store.draft_path(app_repo).write_text("x")
     assert (app_repo / ".git/info/exclude").read_text().count(".factory/") == 1
+
+
+def test_a_fix_is_filed_only_in_an_existing_app(app_repo: Path, tmp_path: Path) -> None:
+    fix = DRAFT.replace("app: todo", "app: todo\ntype: fix")
+    write_draft(app_repo, fix)
+    saved = spec_store.save(app_repo, spec_store.draft_path(app_repo), "trim")
+    assert saved["type"] == "fix"
+    write_draft(tmp_path, fix)
+    with pytest.raises(spec.SpecError, match="starts with a feature"):
+        spec_store.save(tmp_path, spec_store.draft_path(tmp_path), "trim")
