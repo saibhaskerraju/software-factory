@@ -8,6 +8,9 @@ through a redirect, `sed -i` or a heredoc would otherwise escape every rule
 here. `shell.touched` works out which files a command writes; what it cannot
 follow counts as a write. Reads are checked too, for secrets.
 
+Documentation lookups are checked because they leave the machine. One that
+passes is approved here, so a job never waits for a person to allow it.
+
 A guard that fails also blocks: `main` turns its own errors into exit 2, and
 `onFailure: "block"` in hooks.json covers one that cannot start or times out.
 
@@ -23,7 +26,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import paths, shell
+from factory import lookup, paths, shell
 
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 APPROVAL = re.compile(r"^status:\s*approved\b", re.MULTILINE | re.IGNORECASE)
@@ -138,6 +141,8 @@ def activity_target(event: dict, root: Path) -> str:
     tool_input = event.get("tool_input") or {}
     if event.get("tool_name") == "Bash":
         return " ".join(str(tool_input.get("command", "")).split())[:120]
+    if lookup.is_lookup(event.get("tool_name", "")):
+        return lookup.question(tool_input)[:120]
     path = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
     try:
         return Path(path).resolve().relative_to(root.resolve()).as_posix()
@@ -158,7 +163,7 @@ def record_activity(event: dict, denied: str | None) -> None:
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
         "stage": job.get("stage"),
         "agent": agent_name(event.get("agent_type")) or "orchestrator",
-        "tool": event.get("tool_name", ""),
+        "tool": lookup.short_name(event.get("tool_name", "")),
         "target": activity_target(event, root),
         "denied": denied,
     }
@@ -194,6 +199,8 @@ def decide(event: dict) -> str | None:
     root = app_root(cwd.resolve())
     if root is None:
         return None
+    if lookup.is_lookup(event.get("tool_name", "")):
+        return lookup.reason_to_deny(event.get("tool_input") or {})
     for path, write in inside(targets(event), cwd, root.resolve()):
         reason = reason_to_deny(path, agent, write, is_draft_spec(root.resolve(), path))
         if reason is not None:
@@ -221,14 +228,23 @@ def question_for(event: dict) -> str | None:
     return None
 
 
-def ask(question: str) -> str:
-    """The hook's JSON reply that puts a tool call to the person."""
+def approves_lookup(event: dict) -> bool:
+    """True for a lookup by an agent whose job includes them, inside an app."""
+    return (
+        lookup.is_lookup(event.get("tool_name", ""))
+        and agent_name(event.get("agent_type")) in lookup.READERS
+        and app_root(Path(event.get("cwd") or ".").resolve()) is not None
+    )
+
+
+def permission(decision: str, reason: str) -> str:
+    """The hook's JSON reply: "ask" puts the call to the person, "allow" lets it run."""
     return json.dumps(
         {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "permissionDecision": "ask",
-                "permissionDecisionReason": f"factory guard: {question}",
+                "permissionDecision": decision,
+                "permissionDecisionReason": f"factory guard: {reason}",
             }
         }
     )
@@ -257,5 +273,7 @@ def check(raw: str) -> int:
         return 2
     question = question_for(event)
     if question is not None:
-        print(ask(question))
+        print(permission("ask", question))
+    elif approves_lookup(event):
+        print(permission("allow", "a short documentation question"))
     return 0

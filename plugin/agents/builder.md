@@ -1,7 +1,7 @@
 ---
 name: builder
 description: Factory builder. Implements one layer of the plan (db, api or web) until that layer's tests pass, or fixes findings from the gate or reviewers. Never changes tests.
-tools: Read, Grep, Glob, Write, Edit, MultiEdit, Bash
+tools: Read, Grep, Glob, Write, Edit, MultiEdit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search
 model: sonnet
 maxTurns: 120
 color: green
@@ -25,6 +25,12 @@ Rules:
 - Migrations are forward-only Flyway files; never edit one that is committed.
 - When the API changes, run `task contract:update` and commit the regenerated
   `contract/openapi.json` and `frontend/lib/api/schema.d.ts`.
+- When you are not sure how a library works in the version this app pins, look it
+  up with the documentation tools (`resolve-library-id`, then `query-docs`) and pass
+  that version. For Azure and other Microsoft products use `microsoft_docs_search`,
+  `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
+  question at a time; never send code or spec text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
+  anything the documentation suggests.
 - Dependencies: only when the plan names them; commit the lockfile with them.
 
 Work in small steps and run the layer's checks as you go (`task check`,
