@@ -12,6 +12,7 @@ const RECENT_MS = 120000;  // an activity bubble shows for two minutes
 const STEP_MS = 600;
 const DONE = {
   resume: (id) => `Answer recorded. If /factory:run is waiting it carries on; otherwise run /factory:run ${id}.`,
+  revise: () => "Plan sent back. The planner makes your changes, then you read it again.",
   note: () => "Note recorded. The next agent's brief will include it.",
   abandon: () => "Job abandoned. Its branch and commits stay as they are.",
 };
@@ -239,6 +240,9 @@ function renderDetail() {
   const next = ["running", "blocked"].includes(job.status) ? job.queue : [];
   $("next").replaceChildren(...next.map((stage) => Object.assign(document.createElement("li"), { textContent: stage })));
   $("ask").hidden = job.status !== "blocked";
+  const planWaits = job.status === "blocked" && job.plan_review === "waiting";
+  $("revise").hidden = !planWaits;
+  $("resume").textContent = planWaits ? "Approve the plan" : "Resume with this answer";
   $("tell").hidden = job.status !== "running";
   $("reason").textContent = job.blocked_reason || "";
   fill($("activity"), job.activity.slice().reverse().slice(0, 30), (a) => [
@@ -273,6 +277,7 @@ async function send(action, field) {
 }
 
 $("resume").addEventListener("click", () => send("resume", "answer"));
+$("revise").addEventListener("click", () => send("revise", "answer"));
 $("abandon").addEventListener("click", () => send("abandon", "answer"));
 $("send-note").addEventListener("click", () => send("note", "note"));
 $("stop").addEventListener("click", () => send("abandon", "note"));

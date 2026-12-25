@@ -2,7 +2,7 @@
 
 It listens on 127.0.0.1 only, behind a random token in the URL. It decides
 nothing: it reads the job files, and its buttons call the same job functions as
-`factoryctl resume`, `note` and `abandon`.
+`factoryctl resume`, `revise`, `note` and `abandon`.
 """
 
 import hmac
@@ -26,9 +26,14 @@ FILES = {
 }
 # The page's own code and style hold nothing about the app: no token needed.
 PUBLIC = ("/board.js", "/board.css")
-ACTIONS = {"resume": job_mod.resume, "note": job_mod.note, "abandon": job_mod.abandon}
+ACTIONS = {
+    "resume": job_mod.resume,
+    "revise": job_mod.revise,
+    "note": job_mod.note,
+    "abandon": job_mod.abandon,
+}
 SHOWN = ("id", "title", "stage", "queue", "status", "blocked_reason", "gate_failures")
-SHOWN += ("review_round", "branch", "layers", "notes")
+SHOWN += ("review_round", "branch", "layers", "notes", "plan_review")
 TAIL = 40
 POLL_SECONDS, HEARTBEAT_SECONDS = 0.5, 15.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
