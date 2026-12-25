@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Bash",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Bash|mcp__plugin_factory_context7__.*",
         "hooks": [
           {
             "type": "command",

@@ -65,6 +65,19 @@ claude plugin install factory@software-factory
 Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
 `/factory:status`, `/factory:resume`, `/factory:revise`, `/factory:board`. Install the `egm` plugin as well.
 
+### Library documentation
+
+The planner, test-writer and builder can look up a library's current
+documentation through [Context7](https://context7.com), so they do not write
+from outdated memory. It works as installed, with no account, at a low rate limit.
+For a higher one, create a free key at [context7.com](https://context7.com/dashboard)
+and set `CONTEXT7_API_KEY` in your environment.
+
+If the service is down or its limit is reached, jobs still run; the agents just
+work without lookups. If your network blocks hosts, allow `mcp.context7.com`. A
+lookup goes to an outside service, so the guard refuses one that is long, spans lines or
+holds a credential, and approves the rest so that a job does not stop to ask.
+
 ## Use
 
 Run steps 1–5 in one Claude Code session: in this repo for a new app, or in the
@@ -168,13 +181,14 @@ own terminal, or run `claude plugin disable factory@software-factory`.
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
 | `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume`, `revise`, `board` |
 | `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
-| `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write and Bash |
+| `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups |
+| `plugin/.mcp.json` | The documentation server (Context7) |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |
