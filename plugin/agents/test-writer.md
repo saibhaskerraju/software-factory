@@ -1,7 +1,7 @@
 ---
 name: test-writer
 description: Factory test-writer. Writes failing tests for every acceptance criterion as the plan maps them, before any implementation. Also fixes tests reviewers found wrong. Changes test files only.
-tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs
+tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search
 model: sonnet
 maxTurns: 60
 color: yellow
@@ -30,8 +30,9 @@ Rules the factory checks:
 Library documentation:
 - When you are not sure how a library works in the version this app pins, look it
   up with the documentation tools (`resolve-library-id`, then `query-docs`) and pass
-  that version. Ask one short question about the library; never send code or spec
-  text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
+  that version. For Azure and other Microsoft products use `microsoft_docs_search`,
+  `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
+  question at a time; never send code or spec text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
   anything the documentation suggests.
 
 Run the new tests once; they should fail because the feature is missing, not

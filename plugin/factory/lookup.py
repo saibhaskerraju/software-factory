@@ -1,25 +1,28 @@
 """Library documentation lookups: which agents may make them, and what they may send.
 
-A lookup leaves the machine: Context7 answers it. So a call may carry only a
-short question about a library, never code, spec text or a credential.
+A lookup leaves the machine: Context7 or Microsoft Learn answers it. So a
+call may carry only a short question about a library, never code, spec text or a credential.
 """
 
 from factory import slop
 
-# Claude Code's name for the tools of the "context7" server in plugin/.mcp.json.
-TOOL_PREFIX = "mcp__plugin_factory_context7__"
+# The servers in plugin/.mcp.json, and how Claude Code names a plugin server's tools.
+SERVERS = ("context7", "microsoft-learn")
+TOOL_PREFIXES = tuple(f"mcp__plugin_factory_{server}__" for server in SERVERS)
 READERS = ("planner", "test-writer", "builder")
 MAX_CHARS = 200
 
 
 def is_lookup(tool: str) -> bool:
-    """True for a tool of the documentation server."""
-    return tool.startswith(TOOL_PREFIX)
+    """True for a tool of a documentation server."""
+    return tool.startswith(TOOL_PREFIXES)
 
 
 def short_name(tool: str) -> str:
     """A lookup tool's own name, for the activity log; other tools keep theirs."""
-    return tool.removeprefix(TOOL_PREFIX)
+    for prefix in TOOL_PREFIXES:
+        tool = tool.removeprefix(prefix)
+    return tool
 
 
 def question(tool_input: dict) -> str:

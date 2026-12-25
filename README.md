@@ -68,15 +68,22 @@ Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
 ### Library documentation
 
 The planner, test-writer and builder can look up a library's current
-documentation through [Context7](https://context7.com), so they do not write
-from outdated memory. It works as installed, with no account, at a low rate limit.
-For a higher one, create a free key at [context7.com](https://context7.com/dashboard)
+documentation, so they do not write from outdated memory:
+
+| Service | For |
+|---------|-----|
+| [Context7](https://context7.com) | Next.js, FastAPI, SQLAlchemy and other libraries |
+| [Microsoft Learn](https://learn.microsoft.com/training/support/mcp) | Azure, Application Insights and other Microsoft products |
+
+Both work as installed, with no account. Context7 then has a low rate limit; for a
+higher one, create a free key at [context7.com](https://context7.com/dashboard)
 and set `CONTEXT7_API_KEY` in your environment.
 
-If the service is down or its limit is reached, jobs still run; the agents just
-work without lookups. If your network blocks hosts, allow `mcp.context7.com`. A
-lookup goes to an outside service, so the guard refuses one that is long, spans lines or
-holds a credential, and approves the rest so that a job does not stop to ask.
+If a service is down or its limit is reached, jobs still run; the agents just
+work without lookups. If your network blocks hosts, allow `mcp.context7.com` and
+`learn.microsoft.com`. A lookup goes to an outside service, so the guard refuses
+one that is long, spans lines or holds a credential, and approves the rest so
+that a job does not stop to ask.
 
 ## Use
 
@@ -188,7 +195,7 @@ own terminal, or run `claude plugin disable factory@software-factory`.
 | `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume`, `revise`, `board` |
 | `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups |
-| `plugin/.mcp.json` | The documentation server (Context7) |
+| `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn) |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |

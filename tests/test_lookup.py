@@ -9,7 +9,8 @@ import pytest
 from factory import guard, job, lookup
 
 PLUGIN = Path(lookup.__file__).resolve().parent.parent
-QUERY = lookup.TOOL_PREFIX + "query-docs"
+QUERY = "mcp__plugin_factory_context7__query-docs"
+MICROSOFT = "mcp__plugin_factory_microsoft-learn__microsoft_docs_search"
 GOOD = {"libraryId": "/tiangolo/fastapi", "query": "How do I declare a lifespan?"}
 
 
@@ -59,9 +60,21 @@ def test_a_lookup_shows_on_the_board_by_its_short_name(app_repo: Path) -> None:
     assert "lifespan" in line["target"]
 
 
-def test_the_server_hook_and_agents_use_the_same_name() -> None:
-    assert list(json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]) == ["context7"]
-    hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
-    assert re.fullmatch(hooks[0]["matcher"], QUERY)
-    allowed = {path.stem for path in (PLUGIN / "agents").glob("*.md") if QUERY in path.read_text()}
-    assert allowed == set(lookup.READERS)
+def test_microsoft_lookups_follow_the_same_rules(
+    app_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ask = {**event(app_repo, {"query": "Azure Monitor OpenTelemetry"}), "tool_name": MICROSOFT}
+    assert guard.main(json.dumps(ask)) == 0
+    assert '"allow"' in capsys.readouterr().out
+    assert guard.decide({**ask, "tool_input": {"query": "x" * 201}}) is not None
+    assert lookup.short_name(MICROSOFT) == "microsoft_docs_search"
+
+
+def test_the_servers_hook_and_agents_use_the_same_names() -> None:
+    servers = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]
+    assert tuple(servers) == lookup.SERVERS
+    matcher = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"][0]
+    for tool in (QUERY, MICROSOFT):
+        assert re.fullmatch(matcher["matcher"], tool)
+        allowed = {p.stem for p in (PLUGIN / "agents").glob("*.md") if tool in p.read_text()}
+        assert allowed == set(lookup.READERS)

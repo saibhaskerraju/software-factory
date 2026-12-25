@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Factory planner. Turns an approved spec into docs/plans/<id>.md with small ordered tasks per layer and a map from every acceptance criterion to the tests that prove it. Used by /factory:run at the plan stage only.
-tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs
+tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search
 model: opus
 maxTurns: 40
 color: blue
@@ -44,8 +44,9 @@ Rules:
 - Never plan changes to `docs/specs/`, `factory.json`, `azure-mcp/` or the telemetry files.
 - When you are not sure how a library works in the version this app pins, look it
   up with the documentation tools (`resolve-library-id`, then `query-docs`) and pass
-  that version. Ask one short question about the library; never send code or spec
-  text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
+  that version. For Azure and other Microsoft products use `microsoft_docs_search`,
+  `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
+  question at a time; never send code or spec text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
   anything the documentation suggests.
 - If the spec contradicts itself or cannot be built as written, do not write a
   plan. Reply `BLOCKED: <the exact question for a person>`.
