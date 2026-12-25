@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from conftest import commit_file, git, spec_text
-from factory import config, finish, gate, job
+from factory import checks, config, finish, gate, job, record
 
 SPEC = Path("docs/specs/0001-todo-list/spec.md")
 PLAN = "# Plan\n\n## Criteria to tests\nAC1 AC2\n\n## Tasks\n1. do it\n"
@@ -48,20 +48,20 @@ def test_start_opens_a_branch_and_the_plan_stage(app_repo: Path) -> None:
 
 def test_start_refuses_a_spec_outside_docs_specs(app_repo: Path) -> None:
     commit_file(app_repo, "spec.md", spec_text())
-    with pytest.raises(job.JobError, match="must live at"):
+    with pytest.raises(record.JobError, match="must live at"):
         job.start(app_repo, app_repo / "spec.md")
 
 
 def test_start_refuses_layers_the_app_lacks(app_repo: Path) -> None:
     manifest = json.loads((app_repo / "factory.json").read_text())
     commit_file(app_repo, "factory.json", json.dumps({**manifest, "layers": ["api"]}))
-    with pytest.raises(job.JobError, match="db, web"):
+    with pytest.raises(record.JobError, match="db, web"):
         start(app_repo)
 
 
 def test_start_refuses_an_uncommitted_spec(app_repo: Path) -> None:
     (app_repo / SPEC).write_text(spec_text(title="Changed"))
-    with pytest.raises(job.JobError):
+    with pytest.raises(record.JobError):
         start(app_repo)
 
 
@@ -76,17 +76,17 @@ def test_next_writes_a_brief_for_the_agent(app_repo: Path) -> None:
 def test_plan_must_map_every_criterion(app_repo: Path) -> None:
     start(app_repo)
     commit_file(app_repo, "docs/plans/0001-todo-list.md", "## Tasks\nAC1 only\n")
-    with pytest.raises(job.JobError, match="AC2"):
+    with pytest.raises(record.JobError, match="AC2"):
         job.complete(app_repo, "0001-todo-list", "plan")
 
 
 def test_complete_refuses_the_wrong_stage_and_a_dirty_tree(app_repo: Path) -> None:
     start(app_repo)
-    with pytest.raises(job.JobError, match="not 'tests'"):
+    with pytest.raises(record.JobError, match="not 'tests'"):
         job.complete(app_repo, "0001-todo-list", "tests")
     (app_repo / "docs/plans").mkdir(parents=True)
     (app_repo / "docs/plans/0001-todo-list.md").write_text(PLAN)
-    with pytest.raises(job.JobError, match="commit"):
+    with pytest.raises(record.JobError, match="commit"):
         job.complete(app_repo, "0001-todo-list", "plan")
 
 
@@ -96,7 +96,7 @@ def test_test_writer_may_only_change_tests(app_repo: Path) -> None:
     job.complete(app_repo, "0001-todo-list", "plan")
     commit_file(app_repo, "backend/tests/test_todos.py", TESTS)
     commit_file(app_repo, "backend/app/todos.py", "x\n")
-    with pytest.raises(job.JobError, match="backend/app/todos.py"):
+    with pytest.raises(record.JobError, match="backend/app/todos.py"):
         job.complete(app_repo, "0001-todo-list", "tests")
 
 
@@ -105,7 +105,7 @@ def test_tests_must_name_every_criterion(app_repo: Path) -> None:
     commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
     job.complete(app_repo, "0001-todo-list", "plan")
     commit_file(app_repo, "backend/tests/test_todos.py", "def test_ac1():\n    pass  # AC1\n")
-    with pytest.raises(job.JobError, match="AC2"):
+    with pytest.raises(record.JobError, match="AC2"):
         job.complete(app_repo, "0001-todo-list", "tests")
 
 
@@ -116,7 +116,7 @@ def test_builder_may_not_change_tests(app_repo: Path) -> None:
     commit_file(app_repo, "backend/tests/test_todos.py", TESTS)
     job.complete(app_repo, "0001-todo-list", "tests")
     commit_file(app_repo, "backend/tests/test_todos.py", TESTS + "# weakened\n")
-    with pytest.raises(job.JobError, match="may not change tests"):
+    with pytest.raises(record.JobError, match="may not change tests"):
         job.complete(app_repo, "0001-todo-list", "build:db")
 
 
@@ -169,7 +169,7 @@ def test_review_needs_a_verdict_from_every_reviewer(app_repo: Path) -> None:
     run_to_gate(app_repo)
     gate.run(app_repo, "0001-todo-list")
     write_review(app_repo, "code-reviewer", "pass")
-    with pytest.raises(job.JobError, match="security-reviewer"):
+    with pytest.raises(record.JobError, match="security-reviewer"):
         job.complete(app_repo, "0001-todo-list", "review")
 
 
@@ -227,8 +227,8 @@ def test_the_pull_request_body_keeps_every_answer(app_repo: Path) -> None:
     commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
     job.complete(app_repo, "0001-todo-list", "plan")
     loaded = job.load(app_repo, "0001-todo-list")
-    assert [job.note_text(n) for n in loaded["notes"]] == ["Newest first."]
-    assert job.note_stage(loaded["notes"][0]) == "plan"
+    assert [record.note_text(n) for n in loaded["notes"]] == ["Newest first."]
+    assert record.note_stage(loaded["notes"][0]) == "plan"
 
 
 def test_a_note_from_an_older_job_file_still_renders(app_repo: Path) -> None:
@@ -252,14 +252,14 @@ def test_tests_from_an_earlier_spec_do_not_cover_this_one(app_repo: Path) -> Non
     start(app_repo)
     commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN)
     job.complete(app_repo, "0001-todo-list", "plan")
-    with pytest.raises(job.JobError, match="no test this job added names these criteria: AC1"):
+    with pytest.raises(record.JobError, match="no test this job added names these criteria: AC1"):
         job.complete(app_repo, "0001-todo-list", "tests")
 
 
 def test_the_pull_request_lists_only_this_jobs_tests(app_repo: Path) -> None:
     commit_file(app_repo, "backend/tests/test_old.py", "def test_ac1(): ...\n")
     run_to_gate(app_repo)
-    coverage = job.criteria_tests(app_repo, job.load(app_repo, "0001-todo-list"))
+    coverage = checks.criteria_tests(app_repo, job.load(app_repo, "0001-todo-list"))
     assert coverage == {
         "AC1": ["backend/tests/test_todos.py"],
         "AC2": ["backend/tests/test_todos.py"],
@@ -277,7 +277,7 @@ def to_build(root: Path) -> None:
 def test_a_build_stage_may_not_change_another_layer(app_repo: Path) -> None:
     to_build(app_repo)
     commit_file(app_repo, "frontend/app/page.tsx", "export default 1\n")
-    with pytest.raises(job.JobError, match="build:db may only change the db layer.*frontend"):
+    with pytest.raises(record.JobError, match="build:db may only change the db layer.*frontend"):
         job.complete(app_repo, "0001-todo-list", "build:db")
 
 
@@ -291,9 +291,9 @@ def test_a_build_stage_may_regenerate_the_api_client(app_repo: Path) -> None:
 
 
 def test_only_the_last_line_is_the_verdict() -> None:
-    assert job.verdict_of("# Review\nUse 'Verdict: pass' when...\n\nVerdict: fail\n\n") == "fail"
-    assert job.verdict_of("# Review\nVerdict: pass\n## Notes\nlooks fine\n") is None
-    assert job.verdict_of("Verdict: FAIL-TESTS") == "fail-tests"
+    assert checks.verdict_of("# Review\nUse 'Verdict: pass' when...\n\nVerdict: fail\n\n") == "fail"
+    assert checks.verdict_of("# Review\nVerdict: pass\n## Notes\nlooks fine\n") is None
+    assert checks.verdict_of("Verdict: FAIL-TESTS") == "fail-tests"
 
 
 def test_a_second_review_reads_the_fix_not_the_whole_job(app_repo: Path) -> None:
@@ -333,7 +333,7 @@ def test_an_abandoned_job_stops_for_good(app_repo: Path) -> None:
         "job": "0001-todo-list",
         "reason": "wrong idea",
     }
-    with pytest.raises(job.JobError, match="abandoned"):
+    with pytest.raises(record.JobError, match="abandoned"):
         job.note(app_repo, "0001-todo-list", "too late")
 
 
@@ -374,7 +374,7 @@ def test_a_plan_sent_back_is_reworked_then_waits_again(app_repo: Path) -> None:
     assert job.next_action(app_repo, "0001-todo-list")["agent"] == "planner"
     brief = (app_repo / ".factory/jobs/0001-todo-list/brief-planner.md").read_text()
     assert "Use soft deletes." in brief and "Edit the plan" in brief
-    with pytest.raises(job.JobError, match="is the same"):
+    with pytest.raises(record.JobError, match="is the same"):
         job.complete(app_repo, "0001-todo-list", "plan")
     commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN + "Soft deletes.\n")
     again = job.complete(app_repo, "0001-todo-list", "plan")
@@ -393,13 +393,13 @@ def test_a_planner_question_while_revising_keeps_the_revision(app_repo: Path) ->
 def test_revise_needs_a_waiting_plan_and_a_change(app_repo: Path) -> None:
     start(app_repo)
     job.block(app_repo, "0001-todo-list", "which order?")
-    with pytest.raises(job.JobError, match="no plan is waiting"):
+    with pytest.raises(record.JobError, match="no plan is waiting"):
         job.revise(app_repo, "0001-todo-list", "x")
 
 
 def test_revise_refuses_an_empty_change(app_repo: Path) -> None:
     plan_waiting_for_approval(app_repo)
-    with pytest.raises(job.JobError, match="say what to change"):
+    with pytest.raises(record.JobError, match="say what to change"):
         job.revise(app_repo, "0001-todo-list", " ")
 
 

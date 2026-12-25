@@ -9,11 +9,11 @@ import json
 from pathlib import Path
 from typing import TypeGuard
 
-from factory import board, config, finish, gate, git, job, lessons, new, spec, spec_store
+from factory import board, config, finish, gate, git, job, lessons, new, record, spec, spec_store
 
 ERRORS = (
     FileNotFoundError,
-    job.JobError,
+    record.JobError,
     spec.SpecError,
     config.ConfigError,
     git.GitError,

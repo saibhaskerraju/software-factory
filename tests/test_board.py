@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from factory import board, floor, job
+from factory import board, floor, job, record
 
 SPEC = Path("docs/specs/0001-todo-list/spec.md")
 JOB = "0001-todo-list"
@@ -55,7 +55,7 @@ def _open(request: urllib.request.Request) -> tuple[int, bytes]:
 
 def test_state_shows_each_job_with_its_limits_and_activity(app_repo: Path) -> None:
     job.start(app_repo, app_repo / SPEC)
-    log = job.job_dir(app_repo, JOB) / "activity.jsonl"
+    log = record.job_dir(app_repo, JOB) / "activity.jsonl"
     log.write_text(json.dumps({"agent": "planner", "tool": "Read", "target": "x"}) + "\n")
     shown = board.state(app_repo)
     assert shown["app"] == "todo"
