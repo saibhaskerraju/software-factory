@@ -8,6 +8,9 @@ through a redirect, `sed -i` or a heredoc would otherwise escape every rule
 here. `shell.touched` works out which files a command writes; what it cannot
 follow counts as a write. Reads are checked too, for secrets.
 
+A guard that fails also blocks: `main` turns its own errors into exit 2, and
+`onFailure: "block"` in hooks.json covers one that cannot start or times out.
+
 An edit with no `agent_type` comes from the main session, which is a person's
 to make. Those are not denied; where the running job says the file should not
 be changing, the hook asks the person to confirm instead.
@@ -232,6 +235,19 @@ def ask(question: str) -> str:
 
 
 def main(raw: str) -> int:
+    """Check one hook event; return 2 to block it, also when the check itself fails."""
+    try:
+        return check(raw)
+    except Exception as error:  # any failure must block, or the call goes through unchecked
+        print(
+            f"factory guard: could not check this call, so it is blocked "
+            f"({type(error).__name__}: {error})",
+            file=sys.stderr,
+        )
+        return 2
+
+
+def check(raw: str) -> int:
     """Read the hook event; print the reason and return 2 to block, else 0."""
     event = json.loads(raw)
     reason = decide(event)

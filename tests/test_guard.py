@@ -236,3 +236,21 @@ def test_tool_calls_of_a_running_job_reach_its_activity_log(app_repo: Path) -> N
 def test_no_activity_log_without_a_running_job(app_repo: Path) -> None:
     guard.main(json.dumps(event(app_repo, "Edit", "backend/app/x.py", "factory:builder")))
     assert not (app_repo / ".factory/jobs").exists()
+
+
+@pytest.mark.parametrize("raw", ["not json", "[]", ""])
+def test_a_guard_that_fails_blocks_the_call(raw: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert guard.main(raw) == 2
+    assert "could not check this call, so it is blocked" in capsys.readouterr().err
+
+
+def test_an_unreadable_spec_blocks_the_edit(app_repo: Path) -> None:
+    path = draft_spec(app_repo)
+    (app_repo / path).write_bytes(b"\xff\xfe")
+    assert guard.main(json.dumps(event(app_repo, "Edit", path))) == 2
+
+
+def test_a_guard_that_cannot_start_blocks_the_call() -> None:
+    manifest = Path(guard.__file__).resolve().parent.parent / "hooks" / "hooks.json"
+    entries = json.loads(manifest.read_text())["hooks"]["PreToolUse"]
+    assert all(hook["onFailure"] == "block" for entry in entries for hook in entry["hooks"])
