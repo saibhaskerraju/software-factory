@@ -28,10 +28,13 @@ user exactly what it said and stop. Never fix a spec yourself.
 
 ## 2. Loop
 
+Every Agent call in this skill uses `run_in_background: false`: a background
+agent ends this turn, and the rest of the job would run without this skill.
+
 Repeat `factoryctl next <id>` and act on `action`:
 
-- `agent`: call the Agent tool with `subagent_type` `factory:<agent>` and the
-  `prompt` given, unchanged. Then:
+- `agent`: call the Agent tool with `subagent_type` `factory:<agent>`, the
+  `prompt` given, unchanged, and `run_in_background: false`. Then:
   - reply starts with `BLOCKED:` → `factoryctl block <id> "<the reply>"` and go to step 3.
   - otherwise run the `then` command (`factoryctl complete <id> <stage>`). If it
     returns an error, send the same agent one follow-up through a new Agent call:
@@ -41,8 +44,8 @@ Repeat `factoryctl next <id>` and act on `action`:
 - `gate`: run `factoryctl gate <id>`. It runs the app's checks; this can take minutes.
   Report one line: passed, or failed with the report path.
 - `review`: start every agent in `agents` in parallel (one message, several Agent
-  calls, `subagent_type` `factory:<name>`, its `prompt`). When all have replied,
-  run `factoryctl complete <id> review`.
+  calls, `subagent_type` `factory:<name>`, its `prompt`, `run_in_background: false`).
+  When all have replied, run `factoryctl complete <id> review`.
 - `finish`: run `factoryctl finish <id>`, then step 4.
 - `human`: go to step 3.
 - `done`: the job already finished; show the PR body path and stop.

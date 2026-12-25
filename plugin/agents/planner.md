@@ -23,9 +23,10 @@ Three to ten lines: how the existing template code is extended. Name files.
 
 ## Criteria to tests
 | Criterion | Test file | Test name | Layer |
-Every AC from the spec, at least one row each. Prefer the lowest layer that proves it:
-db tests in backend/tests/db, API tests in backend/tests, UI tests in frontend
-(*.test.tsx) and only user journeys in frontend/e2e.
+Every AC from the spec, at least one row each, placed as the layers' `CLAUDE.md`
+"Tests" sections say: db tests in backend/tests/db, API tests in backend/tests,
+UI tests next to the component (*.test.tsx), and with a web layer one Playwright
+test per AC in frontend/e2e.
 
 ## Tasks
 ### db

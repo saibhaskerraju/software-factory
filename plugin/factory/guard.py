@@ -5,9 +5,8 @@ gate catch the same things after the fact; this stops them before they happen.
 
 `Bash` is matched as well as the write tools, because an agent that writes
 through a redirect, `sed -i` or a heredoc would otherwise escape every rule
-here. A shell command cannot be parsed exactly, so the test is coarse: a
-command counts as a write when it contains anything write-shaped, and then
-every path-like token in it is checked. Reads are checked too, for secrets.
+here. `shell.touched` works out which files a command writes; what it cannot
+follow counts as a write. Reads are checked too, for secrets.
 
 An edit with no `agent_type` comes from the main session, which is a person's
 to make. Those are not denied; where the running job says the file should not
@@ -21,7 +20,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import paths
+from factory import paths, shell
 
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 APPROVAL = re.compile(r"^status:\s*approved\b", re.MULTILINE | re.IGNORECASE)
@@ -36,13 +35,6 @@ ONLY_WRITES = {
     **{reviewer: (".factory/jobs/*/reviews/*",) for reviewer in REVIEWERS},
     "retro": (),
 }
-# Anything in a shell command that could create, change or remove a file.
-WRITE_SHAPED = re.compile(
-    r">|\btee\b|\bsed\b[^|;&]*\s-[a-zA-Z]*i|\bcp\b|\bmv\b|\brm\b|\bdd\b|\btruncate\b"
-    r"|\binstall\b|\bpatch\b|\bgit\s+(apply|checkout|restore|clean)\b"
-    r"|\bopen\([^)]*[\"'][wa]"
-)
-PATH_TOKEN = re.compile(r"[\w.@~-]*/[\w./@~*?-]*|[\w@~-]+\.[\w]+")
 # Stages whose own work is writing tests; anywhere else a test must stay put.
 TEST_STAGES = ("tests", "fix-tests")
 
@@ -68,33 +60,26 @@ def new_text(tool_input: dict) -> str:
     return "\n".join(parts)
 
 
-def bash_paths(command: str) -> list[str]:
-    """Every path-like token in a shell command."""
-    found = {token.strip("'\"") for token in PATH_TOKEN.findall(command)}
-    return sorted(token for token in found if token.strip("./"))
-
-
-def targets(event: dict) -> tuple[list[str], bool]:
-    """The paths this tool call touches, and whether it would write them."""
+def targets(event: dict) -> list[tuple[str, bool]]:
+    """Each path this tool call touches, and whether it would write it."""
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     if tool == "Bash":
-        command = tool_input.get("command") or ""
-        return bash_paths(command), WRITE_SHAPED.search(command) is not None
+        return shell.touched(tool_input.get("command") or "")
     target = tool_input.get("file_path") or tool_input.get("notebook_path")
-    return ([target] if target else []), tool in WRITE_TOOLS
+    return [(target, tool in WRITE_TOOLS)] if target else []
 
 
-def inside(candidates: list[str], cwd: Path, root: Path) -> list[str]:
+def inside(candidates: list[tuple[str, bool]], cwd: Path, root: Path) -> list[tuple[str, bool]]:
     """The candidates that sit within the app, as app-relative posix paths."""
     found = []
-    for candidate in candidates:
+    for candidate, write in candidates:
         try:
             absolute = (cwd / candidate).resolve()
         except (OSError, ValueError):
             continue
         if absolute.is_relative_to(root):
-            found.append(absolute.relative_to(root).as_posix())
+            found.append((absolute.relative_to(root).as_posix(), write))
     return found
 
 
@@ -206,8 +191,7 @@ def decide(event: dict) -> str | None:
     root = app_root(cwd.resolve())
     if root is None:
         return None
-    candidates, write = targets(event)
-    for path in inside(candidates, cwd, root.resolve()):
+    for path, write in inside(targets(event), cwd, root.resolve()):
         reason = reason_to_deny(path, agent, write, is_draft_spec(root.resolve(), path))
         if reason is not None:
             return reason
@@ -225,11 +209,8 @@ def question_for(event: dict) -> str | None:
     stage = active_stage(root.resolve())
     if not stage or stage in TEST_STAGES:
         return None
-    candidates, write = targets(event)
-    if not write:
-        return None
-    for path in inside(candidates, cwd, root.resolve()):
-        if paths.is_test(path):
+    for path, write in inside(targets(event), cwd, root.resolve()):
+        if write and paths.is_test(path):
             return (
                 f"{path} is a test and this job is at {stage}, where tests do not change. "
                 "Confirm only if you are the person making this edit"

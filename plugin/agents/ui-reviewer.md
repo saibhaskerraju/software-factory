@@ -17,10 +17,8 @@ next to the spec's "Screens" section. Check:
    problem detail's message, not a raw exception.
 3. Accessibility: labelled form controls, buttons for actions and links for
    navigation, keyboard reachable, visible focus, alt text, headings in order.
-4. Conventions: client components only (no SSR or server actions), data via
-   TanStack Query and the typed client in `frontend/lib/api`, shadcn/ui
-   components and Tailwind theme tokens instead of new ad-hoc styles.
-5. UI criteria have component tests; only user journeys are in `frontend/e2e`.
+4. The conventions and the "Tests" section of `frontend/CLAUDE.md`, including
+   one Playwright test per acceptance criterion in `frontend/e2e`.
 
 Write the findings file in this form, most important first:
 
