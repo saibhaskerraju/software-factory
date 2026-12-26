@@ -12,6 +12,18 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "factory:.*",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/usage.py\""
+          }
+        ]
+      }
     ]
   }
 }

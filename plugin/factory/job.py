@@ -12,7 +12,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import brief, checks, config, git, record, routing
+from factory import brief, checks, config, git, record, routing, version
 from factory import spec as spec_mod
 
 SPECS_DIR = Path("docs/specs")
@@ -72,6 +72,7 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "type": spec.type,
         "spec": spec.path.relative_to(root).as_posix(),
         "fingerprint": spec.fingerprint,
+        "factory": version.current(),
         "layers": list(spec.layers),
         "criteria": list(spec.criteria),
         "reviewers": routing.reviewers(spec.layers),

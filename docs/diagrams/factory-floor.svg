@@ -294,10 +294,10 @@
 <text x="603.2" y="238.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">checks every tool call</text>
 <line x1="805.6" y1="394.0" x2="805.6" y2="314.0" stroke="#64748b" stroke-width="1.6"/>
 <circle cx="805.6" cy="394.0" r="3" fill="#64748b"/>
-<rect x="709.4" y="268.0" width="192.3" height="46.0" rx="9" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
-<rect x="709.4" y="268.0" width="6" height="46.0" rx="3" fill="#64748b"/>
-<text x="724.4" y="289.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">locked paths</text>
-<text x="724.4" y="308.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">azure-mcp · docs/specs</text>
+<rect x="633.8" y="268.0" width="343.5" height="46.0" rx="9" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
+<rect x="633.8" y="268.0" width="6" height="46.0" rx="3" fill="#64748b"/>
+<text x="648.8" y="289.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">locked paths</text>
+<text x="648.8" y="308.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">azure-mcp · docs/specs · docs/factory/runs</text>
 <line x1="545.8" y1="426.0" x2="545.8" y2="324.0" stroke="#d97706" stroke-width="1.6"/>
 <circle cx="545.8" cy="426.0" r="3" fill="#d97706"/>
 <rect x="445.8" y="278.0" width="199.9" height="46.0" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>

@@ -27,7 +27,7 @@ step 7. The steps are explained under [Use](#use).
 | gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts and no changed limits |
 | review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings whose last line is `Verdict: pass/fail/fail-tests` |
 | fix / fix-tests | `builder` / `test-writer` | as above, then back through the gate |
-| finish | `factoryctl finish` | records the spec in `factory.json`, writes the PR body |
+| finish | `factoryctl finish` | records the spec in `factory.json`, commits the [run record](#run-records), writes the PR body |
 | retro | `retro`, only if the job needed fixes or a person | records lessons fed into later briefs |
 
 The orchestrator (`/factory:run`) only relays: it asks `factoryctl next`,
@@ -41,7 +41,7 @@ session uses:
 | Where | Model | Why |
 |-------|-------|-----|
 | `/factory:run`, `/factory:new` | sonnet | they relay; `factoryctl` makes every decision |
-| `/factory:status`, `/factory:resume`, `/factory:revise`, `/factory:board` | haiku | they run one command |
+| `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`, `/factory:board` | haiku | they run one command |
 | `/factory:spec` | your session's | it writes the spec; mistakes there cost the most |
 | `planner`, `security-reviewer` | opus | one plan per job; security misses are the expensive ones |
 | `test-writer`, `builder`, `code-reviewer`, `ui-reviewer` | sonnet | the checks and the gate catch what they miss |
@@ -120,9 +120,10 @@ under [Flow](#flow).
 
 Job state lives in the app repo under `.factory/jobs/<id>/` (git-ignored
 locally): `job.json`, the briefs each agent read, gate reports with full logs,
-and review files, and `activity.jsonl`, each tool call the guard saw. Plans
-(`docs/plans/`) and lessons (`docs/factory/lessons.json`) are committed with the
-work.
+and review files, `activity.jsonl`, each tool call the guard saw, and
+`usage.jsonl`, what each agent run used. Plans (`docs/plans/`), lessons
+(`docs/factory/lessons.json`) and [run records](#run-records) are committed with
+the work.
 
 ### Live board
 
@@ -147,6 +148,27 @@ same code as `factoryctl resume`, `revise`, `note` and `abandon`. It listens on
 127.0.0.1 only, and every request needs the random token in the URL it prints.
 It is plain Python and one static page, with nothing to install. In a cloud
 session the page is on the cloud machine, not on your computer.
+
+### Run records
+
+`/factory:runs` compares the jobs of an app; `/factory:runs <id>` shows one in
+full. For each job the factory records:
+
+- time in each stage, and time spent waiting for a person
+- model, time and tokens of each agent run
+- gate failures, review rounds and how often the job stopped for a person
+- the factory's version and its build, a fingerprint of the plugin's files that
+  changes with any prompt or rule
+
+Averages are per build and job type, so you can see whether a change to the
+factory helped. Finishing a job commits its record to `docs/factory/runs/<id>.json`
+and adds it to the pull request. An abandoned job is only recorded on the
+machine that ran it.
+
+A `SubagentStop` hook reads the token counts from each agent's transcript and
+keeps only numbers, names and times. If it fails, the job carries on and the stage
+is listed as not measured. The totals leave out the session that runs
+`/factory:run`, and the committed record leaves out `retro`, which runs after it.
 
 ### When a job stops for your approval
 
@@ -222,13 +244,13 @@ own terminal, or run `claude plugin disable factory@software-factory`.
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `checks` (what an agent's work must pass), `impact` (changes a person decides on), `brief` (what an agent reads first), `record` (job file names), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
-| `plugin/factoryctl.py`, `plugin/guard.py` | Entry points for the skills and the hook |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `checks` (what an agent's work must pass), `impact` (changes a person decides on), `brief` (what an agent reads first), `record` (job file names), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `runs` (run records), `usage` (what an agent run used), `version`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
+| `plugin/factoryctl.py`, `plugin/guard.py`, `plugin/usage.py` | Entry points for the skills and the hooks |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
-| `plugin/skills/` | `spec`, `new`, `run`, `status`, `resume`, `revise`, `board` |
+| `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board` |
 | `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
-| `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups |
+| `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups; SubagentStop usage of the factory's agents |
 | `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn) |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |

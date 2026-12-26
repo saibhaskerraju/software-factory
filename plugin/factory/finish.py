@@ -1,9 +1,9 @@
-"""Close a job: record the spec in factory.json and write the pull request body."""
+"""Close a job: commit its spec entry and run record, and write the pull request body."""
 
 import json
 from pathlib import Path
 
-from factory import checks, git, record
+from factory import checks, git, record, runs
 from factory import job as job_mod
 
 
@@ -40,7 +40,7 @@ def _record_spec(root: Path, job: dict) -> None:
         entry["plan"] = str(record.plan_path(job["id"]))
     manifest["specs"] = [s for s in manifest.get("specs", []) if s["id"] != job["id"]] + [entry]
     path.write_text(json.dumps(manifest, indent=2) + "\n")
-    git.run(root, "add", "factory.json")
+    git.run(root, "add", "factory.json", runs.write(root, job).as_posix())
     git.run(root, "commit", "-m", f"chore(factory): record {job['id']}")
 
 
@@ -77,6 +77,7 @@ def pr_body(root: Path, job: dict) -> str:
             "### Decisions made by a person during the job",
             *[f"- ({record.note_stage(n)}) {record.note_text(n)}" for n in job["notes"]],
         ]
+    lines += ["", "### Run", *runs.markdown(runs.build(root, {**job, "status": "done"}))]
     lines += ["", f"Files changed: {len(git.changed_files(root, job['base']))}"]
     return "\n".join(lines) + "\n"
 
