@@ -65,6 +65,8 @@ def save(root: Path, draft: Path, slug: str) -> dict:
     try:
         found = spec_mod.load_draft(target)
         _check_layers(root, found)
+        if found.type == "feature":
+            spec_mod.check_quality_needs(target)
     except spec_mod.SpecError:
         target.unlink()
         target.parent.rmdir()

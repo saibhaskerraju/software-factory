@@ -35,6 +35,8 @@ Ask the user, one short message, only for what the design doc does not state:
 - **type**: `feature`, or `fix` for a small change to an existing app that touches
   no table, endpoint contract or dependency. A fix skips the plan stage. When
   unsure, ask; a new app is always a `feature`.
+- **quality needs** (a feature only): performance, security, privacy and logging
+  needs beyond the usual standards. Ask once for all four; "none" is a fine answer.
 - **slug**: 2-4 words for the id, e.g. `basic-calculator`.
 
 ## 3. Write the draft
@@ -50,8 +52,10 @@ following the template exactly:
   messages, values). Split vague requirements; turn each requirement of the
   design doc into at least one criterion and drop none.
 - **Data model** (db), **API** (api), **Screens** (web): only for the chosen
-  layers, with the detail the design doc gives. A `fix` may leave these and
-  "User stories" out.
+  layers, with the detail the design doc gives. A `fix` may leave these,
+  "User stories" and "Quality needs" out.
+- **Quality needs**: one line each for Performance, Security, Privacy and Logging,
+  or `none`. Turn a need that a test can prove into an acceptance criterion too.
 - **Out of scope**: the design doc's non-goals.
 - **Open questions**: anything the design doc leaves undecided that a builder
   would need. Empty if none.

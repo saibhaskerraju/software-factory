@@ -87,3 +87,12 @@ def test_a_fix_is_filed_only_in_an_existing_app(app_repo: Path, tmp_path: Path) 
     write_draft(tmp_path, fix)
     with pytest.raises(spec.SpecError, match="starts with a feature"):
         spec_store.save(tmp_path, spec_store.draft_path(tmp_path), "trim")
+
+
+def test_a_feature_must_answer_every_quality_need(app_repo: Path) -> None:
+    write_draft(
+        app_repo, DRAFT.replace("- Privacy: none\n", "").replace("Logging: none", "Logging:")
+    )
+    with pytest.raises(spec.SpecError, match="Privacy, Logging"):
+        spec_store.save(app_repo, spec_store.draft_path(app_repo), "x")
+    assert not (app_repo / "docs/specs/0002-x").exists()

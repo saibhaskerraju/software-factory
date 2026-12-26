@@ -14,6 +14,8 @@ COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 NO_QUESTIONS = ("", "none", "none.", "n/a", "-")
 REQUIRED_SECTIONS = ("Goal", "User stories", "Acceptance criteria", "Out of scope")
 FIX_SECTIONS = ("Goal", "Acceptance criteria", "Out of scope")
+QUALITY_SECTION = "Quality needs"
+QUALITY_NEEDS = ("Performance", "Security", "Privacy", "Logging")
 LAYER_SECTIONS = {"db": "Data model", "api": "API", "web": "Screens"}
 
 
@@ -72,6 +74,24 @@ def sections(body: str) -> dict[str, str]:
         elif current is not None:
             found[current] += line + "\n"
     return found
+
+
+def answer(text: str, label: str) -> str:
+    """What a ``- Label: answer`` line in a section says, or ''."""
+    match = re.search(rf"^[-*][ \t]*{label}:[ \t]*(.*)$", text, re.IGNORECASE | re.MULTILINE)
+    return match.group(1).strip() if match else ""
+
+
+def check_quality_needs(path: Path) -> None:
+    """A feature says what it needs beyond the template's standards, or 'none'."""
+    _, body = parse_front_matter(path.read_text(encoding="utf-8"))
+    text = COMMENT.sub("", sections(body).get(QUALITY_SECTION, ""))
+    missing = [need for need in QUALITY_NEEDS if not answer(text, need)]
+    if missing:
+        raise SpecError(
+            f"'{QUALITY_SECTION}' needs one line each for: {', '.join(missing)}. "
+            "Ask the user, or write 'none' if they say so"
+        )
 
 
 def validate_layers(value: object) -> tuple[str, ...]:

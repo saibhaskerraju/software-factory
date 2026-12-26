@@ -81,6 +81,16 @@ BACK_TO_GATE = ["gate", "review", "finish"]
         ("e2e/todo.spec.ts(55,31): error TS2683", ["fix-tests", "fix"]),
         ("lib/todo.test.ts:97:25 error", ["fix-tests", "fix"]),
         ("backend/app/todo.py:14:12: error[x]", ["fix"]),
+        ("FAILED tests/test_architecture.py::test_layer_imports", ["fix"]),
+        ("tests/test_architecture.py:60: AssertionError", ["fix"]),
+        (
+            "FAIL Required test coverage of 80.0% not reached. Total coverage: 71.20%",
+            ["fix-tests", "fix"],
+        ),
+        (
+            "ERROR: Coverage for lines (65.9%) does not meet global threshold (80%)",
+            ["fix-tests", "fix"],
+        ),
         ("backend/tests/test_todo.py 14ms (unchanged)", ["fix"]),
     ],
 )

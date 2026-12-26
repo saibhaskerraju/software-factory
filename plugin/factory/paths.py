@@ -10,6 +10,13 @@ TEST_GLOBS = (
     "frontend/vitest.setup.ts",
     "scripts/test_*.py",
 )
+# The template's own checks of its standards. A person changes them, never a job.
+STANDARD_GLOBS = (
+    "backend/tests/test_architecture.py",
+    "frontend/app/rendering.test.ts",
+    "frontend/eslint.config.mjs",
+    "frontend/vitest.config.mts",
+)
 # Never changed by an agent; a diff touching them fails the gate.
 LOCKED_GLOBS = (
     "azure-mcp/*",
@@ -19,6 +26,7 @@ LOCKED_GLOBS = (
     "decision/001-*",
     "docs/specs/*",
     "factory.json",
+    *STANDARD_GLOBS,
 )
 # May change, but only with a person's approval before merge.
 SENSITIVE_GLOBS = (
@@ -57,6 +65,11 @@ def is_test_in_any_layer(path: str) -> bool:
     """
     prefixes = ["", *(glob[:-1] for globs in LAYER_GLOBS.values() for glob in globs)]
     return any(is_test(f"{prefix}{path}") for prefix in prefixes)
+
+
+def is_standard(path: str) -> bool:
+    """One of the template's standards checks, named from the app root or its layer."""
+    return any(path == name or name.endswith(f"/{path}") for name in STANDARD_GLOBS)
 
 
 def layer_of(path: str) -> str | None:

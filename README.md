@@ -21,10 +21,10 @@ step 7. The steps are explained under [Use](#use).
 
 | Stage | Who | Checked by `factoryctl` before the job moves on |
 |-------|-----|-------------------------------------------------|
-| plan (not for a small fix) | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks`, says what needs approval |
+| plan (not for a small fix) | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks`, says what needs approval, lists its new decision records |
 | tests | `test-writer` | only test files changed; every AC named by a test this job added |
 | build:db / api / web | `builder`, once per layer | no test changed since the test stage; no file of another layer changed |
-| gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts |
+| gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts and no changed limits |
 | review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings whose last line is `Verdict: pass/fail/fail-tests` |
 | fix / fix-tests | `builder` / `test-writer` | as above, then back through the gate |
 | finish | `factoryctl finish` | records the spec in `factory.json`, writes the PR body |
@@ -173,6 +173,23 @@ needed), or set `type: fix` in the spec. The spec needs only a goal, acceptance
 criteria and what is out of scope. The job skips the plan; tests, build, gate and
 review stay the same. If the fix changes the database, the public API or
 dependencies, the job always stops and asks you, whatever `approve_plan` says.
+
+### Standards
+
+The app's own `task verify` checks its standards: layering, function size, 80% test
+coverage and logging, in every app made from the current template. The factory adds:
+
+- No agent may change those checks or their limits. The guard blocks the edit and
+  the gate blocks the diff.
+- When coverage is too low, the job goes to the test-writer, since a builder may not
+  write tests.
+- A feature spec has a "Quality needs" section: performance, security, privacy and
+  logging needs beyond the standards, or "none". `/factory:spec` asks for them, and
+  the planner and reviewers check them.
+- A choice that is hard to reverse gets a decision record, written with the plan. The
+  pull request lists it for you to confirm. Existing records never change.
+
+An app made from an older template keeps the checks it was made with.
 
 ### Per-app settings
 

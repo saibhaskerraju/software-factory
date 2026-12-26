@@ -67,7 +67,10 @@ def pr_body(root: Path, job: dict) -> str:
         *_verdicts(job),
     ]
     lines += ["", "### Needs a person before merge"]
-    lines += [f"- {flag}" for flag in job["flags"]] or ["- Nothing flagged by the gate."]
+    decisions = [f"decision to confirm: `{p}`" for p in checks.decision_records(root, job)]
+    lines += [f"- {item}" for item in [*decisions, *job["flags"]]] or [
+        "- Nothing flagged by the gate."
+    ]
     if job["notes"]:
         lines += [
             "",
