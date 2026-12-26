@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1428 1128" width="1428" height="1128" role="img">
 <title>The factory floor: an approved spec moves through plan, tests, three build stages, the gate, review and finish to a pull request.</title>
-<defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#d5d9e6"/></pattern><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker><marker id="fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker></defs>
+<defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#d5d9e6"/></pattern><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker><marker id="fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker><marker id="person" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs>
 <rect width="1428" height="1128" rx="18" fill="#f8f9fc"/>
 <rect width="1428" height="1128" rx="18" fill="url(#dots)"/>
 <polygon points="40.0,668.0 784.8,1098.0 784.8,1078.0 40.0,648.0" fill="#d8dbe8" stroke="#0f172a" stroke-opacity="0.18" stroke-width="1" stroke-linejoin="round"/>
@@ -288,10 +288,10 @@
 <ellipse cx="540.6" cy="701.0" rx="10" ry="7" fill="#0f172a"/>
 <line x1="684.3" y1="304.0" x2="684.3" y2="244.0" stroke="#0f766e" stroke-width="1.6"/>
 <circle cx="684.3" cy="304.0" r="3" fill="#0f766e"/>
-<rect x="588.2" y="198.0" width="192.3" height="46.0" rx="9" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
-<rect x="588.2" y="198.0" width="6" height="46.0" rx="3" fill="#0f766e"/>
-<text x="603.2" y="219.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">guard hook</text>
-<text x="603.2" y="238.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">checks every tool call</text>
+<rect x="550.4" y="198.0" width="267.9" height="46.0" rx="9" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+<rect x="550.4" y="198.0" width="6" height="46.0" rx="3" fill="#0f766e"/>
+<text x="565.4" y="219.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">guard hook</text>
+<text x="565.4" y="238.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#475569">checks edits, reads and commands</text>
 <line x1="805.6" y1="394.0" x2="805.6" y2="314.0" stroke="#64748b" stroke-width="1.6"/>
 <circle cx="805.6" cy="394.0" r="3" fill="#64748b"/>
 <rect x="633.8" y="268.0" width="343.5" height="46.0" rx="9" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>

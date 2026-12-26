@@ -80,7 +80,10 @@ def svg(width: float, height: float, body: list[str], title: str) -> str:
             f' fill="{FAIL}"/></marker>'
             f'<marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"'
             f' markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"'
-            f' fill="{OK}"/></marker></defs>',
+            f' fill="{OK}"/></marker>'
+            f'<marker id="person" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"'
+            f' markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"'
+            f' fill="{PERSON[2]}"/></marker></defs>',
             f'<rect width="{width:.0f}" height="{height:.0f}" rx="18" fill="{PAPER}"/>',
             f'<rect width="{width:.0f}" height="{height:.0f}" rx="18" fill="url(#dots)"/>',
             *body,
@@ -338,7 +341,7 @@ def side_parts(spots: dict[str, Spot]) -> tuple[list[Box], list[Plaque]]:
     plaques = [
         Plaque(0, 0, 0.45, "approved spec", ("docs/specs/<id>/spec.md",), PERSON[2]),
         Plaque(truck + 0.3, ROW_GAP, 1.6, "pull request", ("opened, never merged",), PERSON[2]),
-        Plaque(0, -4.0, 1.5, "guard hook", ("checks every tool call",), CODE[2]),
+        Plaque(0, -4.0, 1.5, "guard hook", ("checks edits, reads and commands",), CODE[2]),
         Plaque(3.5, -4.0, 1.0, "locked paths", (locked_examples(),), SLATE[2]),
         Plaque(
             fix_x,

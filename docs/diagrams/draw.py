@@ -24,6 +24,7 @@ faces_for = floor.faces_for
 
 BOX_W, BOX_H, GAP = 128, 66, 22
 ROW, LEFT = 350, 40
+SUB_CHARS = 22  # what fits under a stage card's title
 STEP_Y, STEP_H, STEP_GAP = 150, 110, 30
 LANE = ROW - 52
 CHIP = "#1e293b"
@@ -63,8 +64,19 @@ def stage_box(
         f' fill="#ffffff" stroke="{faces[2]}" stroke-width="1.6"/>',
         f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="6" rx="3" fill="{faces[1]}"/>',
         text(x + w / 2, y + 30, title, 16, fill=INK, font_weight="700", text_anchor="middle"),
-        text(x + w / 2, y + 50, sub, 11.5, fill=MUTED, text_anchor="middle"),
+        *[
+            text(x + w / 2, line_y, line, 11.5, fill=MUTED, text_anchor="middle")
+            for line_y, line in fit(sub, y)
+        ],
     ]
+
+
+def fit(sub: str, y: float) -> list[tuple[float, str]]:
+    """A card's small text: one line, or two when it is wider than the card."""
+    if len(sub) <= SUB_CHARS:
+        return [(y + 50, sub)]
+    first, _, second = sub.partition(" · ")
+    return [(y + 46, first), (y + 60, second)]
 
 
 def arrow(
@@ -153,8 +165,9 @@ def before_job(width: float) -> tuple[list[str], list[float]]:
     return body, centres
 
 
-def into_job(centres: list[float], plan: float) -> list[str]:
-    """Step 7: /factory:run in the app repo, after step 5 (feature) or 6 (new app)."""
+def into_job(centres: list[float], plan: float, tests: float) -> list[str]:
+    """Step 7: /factory:run in the app repo, after step 5 (existing app) or 6 (new app)."""
+    tests_c = tests + BOX_W / 2
     top, plan_c = STEP_Y + STEP_H, plan + BOX_W / 2
     approve, new = centres[-2], centres[-1]
     return [
@@ -167,6 +180,8 @@ def into_job(centres: list[float], plan: float) -> list[str]:
         f' fill="#ffffff" stroke="{MUTED}"/>',
         text(plan_c + 32, LANE + 5, "7 · build", 13, fill=INK, font_weight="700"),
         *chip(plan_c + 100, LANE - 13, "/factory:run docs/specs/<id>/spec.md", 13),
+        arrow([(tests_c, LANE + 13), (tests_c, ROW - 2)], dashed=True),
+        text(tests_c + 10, LANE + 32, "small fix: no plan", 12, fill=MUTED),
     ]
 
 
@@ -238,6 +253,18 @@ def fix_loop(xs: dict[str, float]) -> list[str]:
     ]
 
 
+def follow_up(xs: dict[str, float]) -> list[str]:
+    """What comes back on the pull request goes through the fix stages again."""
+    pr_x = xs["finish"] + BOX_W + GAP + BOX_W - 14
+    to_x, bottom = xs["build:api"] + BOX_W / 2, ROW + 190 + BOX_H
+    points = [(pr_x, ROW + BOX_H), (pr_x, bottom + 32), (to_x, bottom + 32), (to_x, bottom + 2)]
+    words = "comments or a failed check: /factory:run <id> again"
+    return [
+        arrow(points, PERSON[2], "person", dashed=True),
+        text(xs["gate"], bottom + 25, words, 12, fill=PERSON[2]),
+    ]
+
+
 def person_box(width: float) -> list[str]:
     """Where a job stops for a person, with the limits read from config."""
     app = config.AppConfig(name="app", layers=LAYERS)
@@ -246,8 +273,9 @@ def person_box(width: float) -> list[str]:
         "an agent replies BLOCKED, or factoryctl refuses its work twice",
         f"the gate fails the same way twice in a row, or {app.max_gate_failures} times",
         f"reviews still fail after {app.max_review_rounds} rounds",
-        "the plan or the code changes the database, the public API or dependencies",
-        "the spec changes after approval: factoryctl reapprove restarts at plan",
+        "the plan changes the database, the public API or dependencies, "
+        "or the code does unannounced",
+        "the spec changes after approval: /factory:resume restarts the job at its first stage",
         "any time: /factory:status lists the jobs here and what each one waits for",
     ]
     w = width - 2 * LEFT
@@ -277,8 +305,8 @@ def job_flow() -> str:
     body, xs = main_row(stages)
     width = xs["finish"] + 2 * (BOX_W + GAP) + LEFT - GAP
     steps, centres = before_job(width)
-    body += steps + into_job(centres, xs["plan"])
-    body += ends(xs) + fix_loop(xs) + person_box(width)
+    body += steps + into_job(centres, xs["plan"], xs["tests"])
+    body += ends(xs) + fix_loop(xs) + follow_up(xs) + person_box(width)
     body += [
         text(LEFT, 52, "From idea to pull request", 26, fill=INK, font_weight="800"),
         text(
@@ -298,7 +326,7 @@ def job_flow() -> str:
         body,
         "From idea to pull request: the EGM, spec, approve and new-app commands, then "
         "/factory:run through plan, tests, build for each layer, gate, review and finish, "
-        "with the fix loop and the stops for a person.",
+        "with the fix loop, the follow-up on the pull request and the stops for a person.",
     )
 
 
