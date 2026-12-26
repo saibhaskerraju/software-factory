@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import commit_file
-from factory import gate, job
+from factory import gate, job, record
 from test_job import run_to_gate
 
 JOB = "0001-todo-list"
@@ -52,7 +52,7 @@ def test_flags_pass_the_gate_and_reach_the_reviewers(app_repo: Path) -> None:
 
 def test_gate_refuses_a_job_elsewhere(app_repo: Path) -> None:
     job.start(app_repo, app_repo / "docs/specs/0001-todo-list/spec.md")
-    with pytest.raises(job.JobError, match="not at the gate"):
+    with pytest.raises(record.JobError, match="not at the gate"):
         gate.run(app_repo, JOB)
 
 

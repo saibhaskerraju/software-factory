@@ -242,7 +242,8 @@ function renderDetail() {
   $("ask").hidden = job.status !== "blocked";
   const planWaits = job.status === "blocked" && job.plan_review === "waiting";
   $("revise").hidden = !planWaits;
-  $("resume").textContent = planWaits ? "Approve the plan" : "Resume with this answer";
+  const changeWaits = job.status === "blocked" && Boolean(job.change_review?.length);
+  $("resume").textContent = planWaits ? "Approve the plan" : changeWaits ? "Approve the change" : "Resume with this answer";
   $("tell").hidden = job.status !== "running";
   $("reason").textContent = job.blocked_reason || "";
   fill($("activity"), job.activity.slice().reverse().slice(0, 30), (a) => [

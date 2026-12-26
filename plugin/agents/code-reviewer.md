@@ -17,7 +17,7 @@ Run `git diff <base>...HEAD` and read every changed file in full (from round 2 o
 2. Nothing beyond the spec was built; "Out of scope" is respected.
 3. The repo standards in `CLAUDE.md` files: layering, error format, naming,
    small functions, type hints, no dead code.
-4. Each gate flag in the brief is justified by the plan, or it is a finding.
+4. Each gate flag in the brief is justified by the plan (the spec, for a small fix), or it is a finding.
 
 Write the findings file in this form, most important first:
 

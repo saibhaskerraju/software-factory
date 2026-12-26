@@ -2,6 +2,7 @@
 id: 0001-short-name
 title: One line saying what this delivers
 app: my-app
+type: feature
 status: draft
 layers: [db, api, web]
 template: saibhaskerraju/fullstack
@@ -20,9 +21,14 @@ How to fill this in
     [db, api, web]  full stack
   web + db without api is not allowed: the browser reaches data through the API.
   For an existing app the layers must be ones the app already has.
+- type: feature, or fix for a small change to an existing app. A fix has no plan
+  stage, and needs only Goal, Acceptance criteria and Out of scope below. If it
+  turns out to change the database, the public API or dependencies, the job stops
+  and asks you.
 - status: draft while reviewing with EGM. Set to 'approved' only when a person
   approves; the factory refuses anything else and stops if the text changes later.
-- Sections marked (db), (api), (web) are required only when that layer is listed.
+- Sections marked (db), (api), (web) are required only when that layer is listed,
+  and never for a fix.
 -->
 
 ## Goal

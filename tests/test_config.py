@@ -37,7 +37,7 @@ def test_every_setting_is_read(tmp_path: Path) -> None:
     [
         ({"aprove_plan": True}, "did you mean 'approve_plan'"),
         ({"colour": "red"}, "known settings: checks"),
-        ({"approve_plan": "false"}, "must be true or false"),
+        ({"approve_plan": "false"}, "must be true, false or"),
         ({"max_gate_failures": 0}, "whole number"),
         ({"max_review_rounds": True}, "whole number"),
         ({"checks": "task verify"}, "list of commands"),
@@ -62,3 +62,7 @@ def test_a_broken_manifest_is_refused(tmp_path: Path, text: str, message: str) -
     (tmp_path / "factory.json").write_text(text)
     with pytest.raises(config.ConfigError, match=message):
         config.load(tmp_path)
+
+
+def test_approval_is_asked_when_it_matters_by_default(tmp_path: Path) -> None:
+    assert config.load(write(tmp_path)).approve_plan == config.WHEN_IT_MATTERS

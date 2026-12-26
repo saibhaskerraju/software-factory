@@ -6,12 +6,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LAYERS = ("db", "api", "web")
+TYPES = ("feature", "fix")
 ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
 APP_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,38}[a-z0-9]$")
 AC_PATTERN = re.compile(r"\bAC(\d+)\b")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 NO_QUESTIONS = ("", "none", "none.", "n/a", "-")
 REQUIRED_SECTIONS = ("Goal", "User stories", "Acceptance criteria", "Out of scope")
+FIX_SECTIONS = ("Goal", "Acceptance criteria", "Out of scope")
 LAYER_SECTIONS = {"db": "Data model", "api": "API", "web": "Screens"}
 
 
@@ -30,6 +32,7 @@ class Spec:
     layers: tuple[str, ...]
     criteria: tuple[str, ...]
     fingerprint: str
+    type: str = "feature"
 
 
 def parse_front_matter(text: str) -> tuple[dict[str, str | list[str]], str]:
@@ -125,6 +128,20 @@ def open_questions(path: Path) -> str:
     return "" if remaining.lower() in NO_QUESTIONS else remaining
 
 
+def _type(fields: dict[str, str | list[str]]) -> str:
+    """'feature' (the default), or 'fix' for a small change that needs no plan."""
+    value = fields.get("type", "feature")
+    if not isinstance(value, str) or value not in TYPES:
+        raise SpecError(f"'type' must be one of: {', '.join(TYPES)}")
+    return value
+
+
+def _needed_sections(type_: str, layers: tuple[str, ...]) -> list[str]:
+    if type_ == "fix":
+        return list(FIX_SECTIONS)
+    return [*REQUIRED_SECTIONS, *(LAYER_SECTIONS[layer] for layer in layers)]
+
+
 def _validate(path: Path, text: str, fields: dict[str, str | list[str]], body: str) -> Spec:
     spec_id = _required(fields, "id")
     if not ID_PATTERN.match(spec_id):
@@ -134,8 +151,8 @@ def _validate(path: Path, text: str, fields: dict[str, str | list[str]], body: s
         raise SpecError("'app' must be 3-40 chars of a-z, 0-9 and '-'")
     layers = validate_layers(fields.get("layers"))
     found = sections(body)
-    needed = list(REQUIRED_SECTIONS) + [LAYER_SECTIONS[layer] for layer in layers]
-    missing = [name for name in needed if not found.get(name, "").strip()]
+    type_ = _type(fields)
+    missing = [name for name in _needed_sections(type_, layers) if not found.get(name, "").strip()]
     if missing:
         raise SpecError(f"missing or empty sections: {', '.join(missing)}")
     return Spec(
@@ -146,6 +163,7 @@ def _validate(path: Path, text: str, fields: dict[str, str | list[str]], body: s
         layers=layers,
         criteria=acceptance_criteria(found["Acceptance criteria"]),
         fingerprint=fingerprint(text),
+        type=type_,
     )
 
 

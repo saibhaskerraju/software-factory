@@ -246,6 +246,7 @@ def person_box(width: float) -> list[str]:
         "an agent replies BLOCKED, or factoryctl refuses its work twice",
         f"the gate fails the same way twice in a row, or {app.max_gate_failures} times",
         f"reviews still fail after {app.max_review_rounds} rounds",
+        "the plan or the code changes the database, the public API or dependencies",
         "the spec changes after approval: factoryctl reapprove restarts at plan",
         "any time: /factory:status lists the jobs here and what each one waits for",
     ]
@@ -290,7 +291,7 @@ def job_flow() -> str:
         ),
         *legend(width - 300, 40),
     ]
-    height = ROW + 310 + 56 + 22 * 5 + 36
+    height = ROW + 310 + 56 + 22 * 6 + 36
     return svg(
         width,
         height,

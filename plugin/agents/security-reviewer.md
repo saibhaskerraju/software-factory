@@ -20,7 +20,7 @@ Run `git diff <base>...HEAD` and read every changed file in full (from round 2 o
    hashes or internal ids by accident. Lists are paginated.
 4. Secrets and config: nothing secret in code, logs or committed files;
    settings come from the environment.
-5. Dependencies added only when the plan names them.
+5. Dependencies added only when the plan (the spec, for a small fix) names them.
 6. Each gate flag in the brief touching CI, compose, Dockerfiles or env files.
 
 Auth is out of scope for now: do not report its absence.

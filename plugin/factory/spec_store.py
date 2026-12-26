@@ -54,6 +54,8 @@ def save(root: Path, draft: Path, slug: str) -> dict:
     if not isinstance(app, str) or not spec_mod.APP_PATTERN.match(app):
         raise spec_mod.SpecError("the draft needs 'app:' (3-40 chars of a-z, 0-9 and '-')")
     folder = folder_for(root, app)
+    if fields.get("type") == "fix" and folder.parts[0] == "inbox":
+        raise spec_mod.SpecError("a new app starts with a feature: 'type: fix' changes an app")
     spec_id = next_id(root / folder, slug)
     target = root / folder / spec_id / "spec.md"
     target.parent.mkdir(parents=True)
@@ -86,6 +88,7 @@ def _summary(root: Path, found: spec_mod.Spec, target: Path) -> dict:
         "path": target.relative_to(root).as_posix(),
         "id": found.id,
         "app": found.app,
+        "type": found.type,
         "layers": list(found.layers),
         "criteria": list(found.criteria),
         "open_questions": spec_mod.open_questions(target),

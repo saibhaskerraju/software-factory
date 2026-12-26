@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1408 862" width="1408" height="862" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1408 884" width="1408" height="884" role="img">
 <title>From idea to pull request: the EGM, spec, approve and new-app commands, then /factory:run through plan, tests, build for each layer, gate, review and finish, with the fix loop and the stops for a person.</title>
 <defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#d5d9e6"/></pattern><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker><marker id="fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker></defs>
-<rect width="1408" height="862" rx="18" fill="#f8f9fc"/>
-<rect width="1408" height="862" rx="18" fill="url(#dots)"/>
+<rect width="1408" height="884" rx="18" fill="#f8f9fc"/>
+<rect width="1408" height="884" rx="18" fill="url(#dots)"/>
 <rect x="40.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
 <rect x="40.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
 <text x="104.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">plan</text>
@@ -129,15 +129,16 @@
 <polyline points="619.0,573.0 638.0,573.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
 <polyline points="769.0,573.0 836.0,573.0 836.0,418.0" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#ok)"/>
 <text x="778.0" y="593.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#0f766e">back through the gate</text>
-<rect x="40" y="660" width="1328" height="166" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
-<rect x="40" y="660" width="8" height="166" rx="4" fill="#f59e0b"/>
+<rect x="40" y="660" width="1328" height="188" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+<rect x="40" y="660" width="8" height="188" rx="4" fill="#f59e0b"/>
 <text x="64.0" y="690.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">Blocked: the job waits for you</text>
 <text x="340.0" y="690.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#475569" mono="1">/factory:resume &lt;id&gt; &lt;answer&gt;, then /factory:run &lt;id&gt;</text>
 <text x="64.0" y="718.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• an agent replies BLOCKED, or factoryctl refuses its work twice</text>
 <text x="64.0" y="740.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the gate fails the same way twice in a row, or 5 times</text>
 <text x="64.0" y="762.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• reviews still fail after 3 rounds</text>
-<text x="64.0" y="784.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the spec changes after approval: factoryctl reapprove restarts at plan</text>
-<text x="64.0" y="806.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• any time: /factory:status lists the jobs here and what each one waits for</text>
+<text x="64.0" y="784.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the plan or the code changes the database, the public API or dependencies</text>
+<text x="64.0" y="806.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the spec changes after approval: factoryctl reapprove restarts at plan</text>
+<text x="64.0" y="828.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• any time: /factory:status lists the jobs here and what each one waits for</text>
 <text x="40.0" y="52.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" fill="#0f172a" font-weight="800">From idea to pull request</text>
 <text x="40.0" y="80.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#475569">You type steps 1-7. In step 7 factoryctl decides every move; an agent&#x27;s stage moves on only after factoryctl complete accepts its work.</text>
 <rect x="1108" y="29" width="14" height="14" rx="3" fill="#6366f1"/>

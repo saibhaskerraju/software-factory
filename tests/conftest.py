@@ -71,7 +71,12 @@ def app_repo(tmp_path: Path) -> Path:
         "name": "todo",
         "layers": ["db", "api", "web"],
         "specs": [],
-        "factory": {"checks": ["true"], "max_gate_failures": 3, "max_review_rounds": 2},
+        "factory": {
+            "checks": ["true"],
+            "max_gate_failures": 3,
+            "max_review_rounds": 2,
+            "approve_plan": False,
+        },
     }
     (root / "factory.json").write_text(json.dumps(manifest))
     spec_dir = root / "docs/specs/0001-todo-list"

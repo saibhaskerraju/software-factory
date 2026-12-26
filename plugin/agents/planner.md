@@ -32,6 +32,11 @@ test per AC in frontend/e2e.
 ### db
 1. ... (only for layers in the job, in the order db, api, web)
 
+## Needs approval
+- Database: <what changes, or none>
+- Public API: <what changes, or none>
+- Dependencies: <what changes, or none>
+
 ## Risks and questions
 Anything the spec does not settle. Do not guess an answer.
 ```
@@ -42,12 +47,15 @@ Rules:
   only; routers under `backend/app/routers`; RFC 9457 errors; `Page[T]` lists;
   `/api/v1`; client components only; the API client in `frontend/lib/api`).
 - Never plan changes to `docs/specs/`, `factory.json`, `azure-mcp/` or the telemetry files.
+- "Needs approval" tells a person what they are agreeing to. Write exactly `none`
+  where nothing changes. The factory compares it with the finished code, and an
+  undeclared change stops the job.
 - When you are not sure how a library works in the version this app pins, look it
   up with the documentation tools (`resolve-library-id`, then `query-docs`) and pass
   that version. For Azure and other Microsoft products use `microsoft_docs_search`,
   `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
-  question at a time; never send code or spec text. If a lookup fails, carry on without it. The repo's `CLAUDE.md` wins over
-  anything the documentation suggests.
+  question at a time; never send code or spec text. If a lookup fails, carry on
+  without it. The repo's `CLAUDE.md` wins over anything the documentation suggests.
 - If the spec contradicts itself or cannot be built as written, do not write a
   plan. Reply `BLOCKED: <the exact question for a person>`.
 

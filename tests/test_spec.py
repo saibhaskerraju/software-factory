@@ -93,3 +93,16 @@ def test_template_spec_is_valid_once_approved(tmp_path: Path) -> None:
     assert fields["status"] == "draft"
     assert spec.validate_layers(fields["layers"]) == ("db", "api", "web")
     assert spec.acceptance_criteria(spec.sections(body)["Acceptance criteria"]) == ("AC1", "AC2")
+
+
+def test_a_fix_needs_no_stories_or_layer_sections(tmp_path: Path) -> None:
+    text = spec_text(status="approved\ntype: fix")
+    short = text.replace("## User stories", "## Notes").replace("## API", "## More")
+    assert spec.load(write(tmp_path, short)).type == "fix"
+    with pytest.raises(spec.SpecError, match="User stories, API"):
+        spec.load(write(tmp_path, short.replace("type: fix\n", "")))
+
+
+def test_an_unknown_type_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(spec.SpecError, match="feature, fix"):
+        spec.load(write(tmp_path, spec_text(status="approved\ntype: bug")))

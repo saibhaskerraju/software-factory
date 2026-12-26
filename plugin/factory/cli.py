@@ -9,11 +9,11 @@ import json
 from pathlib import Path
 from typing import TypeGuard
 
-from factory import board, config, finish, gate, git, job, lessons, new, spec, spec_store
+from factory import board, config, finish, gate, git, job, lessons, new, record, spec, spec_store
 
 ERRORS = (
     FileNotFoundError,
-    job.JobError,
+    record.JobError,
     spec.SpecError,
     config.ConfigError,
     git.GitError,
@@ -73,6 +73,7 @@ def _spec_summary(path: Path, draft: bool = False) -> dict:
         "id": found.id,
         "title": found.title,
         "app": found.app,
+        "type": found.type,
         "layers": list(found.layers),
         "criteria": list(found.criteria),
         "open_questions": spec.open_questions(path),

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, urlparse
 
-from factory import config, floor
+from factory import config, floor, record
 from factory import job as job_mod
 
 STATIC = Path(__file__).resolve().parent.parent / "board"
@@ -33,7 +33,7 @@ ACTIONS = {
     "abandon": job_mod.abandon,
 }
 SHOWN = ("id", "title", "stage", "queue", "status", "blocked_reason", "gate_failures")
-SHOWN += ("review_round", "branch", "layers", "notes", "plan_review")
+SHOWN += ("review_round", "branch", "layers", "notes", "plan_review", "change_review")
 TAIL = 40
 POLL_SECONDS, HEARTBEAT_SECONDS = 0.5, 15.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
@@ -49,7 +49,7 @@ def tail(path: Path, count: int = TAIL) -> list[str]:
 def activity(root: Path, job_id: str) -> list[dict]:
     """The job's latest tool calls, as the guard hook recorded them."""
     found = []
-    for line in tail(job_mod.job_dir(root, job_id) / "activity.jsonl"):
+    for line in tail(record.job_dir(root, job_id) / "activity.jsonl"):
         try:
             found.append(json.loads(line))
         except ValueError:
@@ -62,7 +62,7 @@ def gate_log(root: Path, job: dict) -> dict | None:
     if job["stage"] != "gate":
         return None
     logs = sorted(
-        job_mod.job_dir(root, job["id"]).glob("gate-*/check-*.log"),
+        record.job_dir(root, job["id"]).glob("gate-*/check-*.log"),
         key=lambda path: path.stat().st_mtime_ns,
     )
     if not logs:
@@ -89,7 +89,7 @@ def state(root: Path) -> dict:
 
 def version(root: Path) -> tuple:
     """Changes whenever a file the board shows changes."""
-    jobs = root / job_mod.JOBS_DIR
+    jobs = root / record.JOBS_DIR
     found = []
     for pattern in ("*/job.json", "*/activity.jsonl", "*/gate-*/check-*.log"):
         for path in jobs.glob(pattern):
@@ -104,9 +104,9 @@ def version(root: Path) -> tuple:
 def act(root: Path, job_id: str, action: str, text: str) -> dict:
     """Run one button's action through the job module; JobError if it is refused."""
     if action not in ACTIONS:
-        raise job_mod.JobError(f"unknown action '{action}'")
+        raise record.JobError(f"unknown action '{action}'")
     if not text.strip():
-        raise job_mod.JobError("write something first")
+        raise record.JobError("write something first")
     result = ACTIONS[action](root, job_id, text.strip())
     return {key: result.get(key) for key in ("id", "stage", "status", "blocked_reason")}
 
@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             text = str(json.loads(self.rfile.read(length) or b"{}").get("text", ""))
             self._json(act(self.board.root, parts[2], parts[3], text))
-        except (ValueError, job_mod.JobError, FileNotFoundError) as error:
+        except (ValueError, record.JobError, FileNotFoundError) as error:
             self._json({"error": str(error)}, HTTPStatus.CONFLICT)
 
     def _trusted(self, token: str, public: bool = False) -> bool:

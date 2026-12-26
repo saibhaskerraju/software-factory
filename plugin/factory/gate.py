@@ -8,7 +8,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from factory import config, git, paths, slop
+from factory import config, git, paths, record, slop
 from factory import job as job_mod
 
 HEAD_LINES, TAIL_LINES = 40, 80
@@ -173,12 +173,12 @@ def run(root: Path, job_id: str) -> dict:
     """Run the gate for a job at its gate stage and move the job on."""
     job = job_mod.load(root, job_id)
     if job["stage"] != "gate" or job["status"] != "running":
-        raise job_mod.JobError(f"job is at '{job['stage']}' ({job['status']}), not at the gate")
+        raise record.JobError(f"job is at '{job['stage']}' ({job['status']}), not at the gate")
     if not git.is_clean(root):
-        raise job_mod.JobError("commit all work before the gate; the working tree is not clean")
+        raise record.JobError("commit all work before the gate; the working tree is not clean")
     app = config.load(root)
     number = job["gate_failures"] + 1 + sum(1 for e in job["events"] if e["event"] == "gate-passed")
-    folder = job_mod.job_dir(root, job_id) / f"gate-{number}"
+    folder = record.job_dir(root, job_id) / f"gate-{number}"
     folder.mkdir(parents=True, exist_ok=True)
     results = [
         run_check(root, cmd, folder / f"check-{i}.log", app.check_timeout_minutes * 60)
