@@ -1,0 +1,42 @@
+diff --git a/backend/app/library.py b/backend/app/library.py
+index 1f4dca4..91123a9 100644
+--- a/backend/app/library.py
++++ b/backend/app/library.py
+@@ -3,6 +3,11 @@
+ from dataclasses import dataclass
+ from datetime import date
+ 
++LOAN_DAYS = 14
++FINE_PER_DAY = 25
++MAX_FINE = 1000
++MAX_OWED = 500
++
+ 
+ class LibraryError(Exception):
+     """The request is not possible; the message says why."""
+@@ -68,6 +73,8 @@ class Library:
+         """Lend a copy to a member."""
+         if self.available(book_id) < 1:
+             raise LibraryError(f"no copy of book {book_id} is available")
++        if self.owed(member, today) > MAX_OWED:
++            raise LibraryError(f"{member} owes more than {MAX_OWED} cents")
+         loan = Loan(len(self.loans) + 1, book_id, member, today)
+         self.loans[loan.id] = loan
+         return loan
+@@ -84,6 +91,16 @@ class Library:
+         """A member's open loans, oldest first."""
+         return [n for n in self.loans.values() if n.member == member and not n.returned_on]
+ 
++    def fine(self, loan_id: int, today: date) -> int:
++        """What a loan costs in cents: a fixed amount per late day, up to a limit."""
++        loan = self._loan(loan_id)
++        late = ((loan.returned_on or today) - loan.lent_on).days - LOAN_DAYS
++        return min(max(late, 0) * FINE_PER_DAY, MAX_FINE)
++
++    def owed(self, member: str, today: date) -> int:
++        """The fines of all a member's loans, open and returned."""
++        return sum(self.fine(n.id, today) for n in self.loans.values() if n.member == member)
++
+     def _book(self, book_id: int) -> Book:
+         if book_id not in self.books:
+             raise LibraryError(f"there is no book {book_id}")

@@ -10,19 +10,19 @@ dev = ["pytest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["plugin", "tests"]
+pythonpath = ["plugin", "tests", "benchmarks"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["plugin", "tests"]
+src = ["plugin", "tests", "benchmarks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["factory", "conftest", "test_job"]
+known-first-party = ["factory", "conftest", "test_job", "bench", "app"]
 
 [tool.ty.environment]
 python-version = "3.12"
-extra-paths = ["plugin"]
+extra-paths = ["plugin", "benchmarks"]

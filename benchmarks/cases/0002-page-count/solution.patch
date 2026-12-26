@@ -1,0 +1,25 @@
+diff --git a/backend/app/library.py b/backend/app/library.py
+index 1f4dca4..08ac7fc 100644
+--- a/backend/app/library.py
++++ b/backend/app/library.py
+@@ -1,5 +1,6 @@
+ """A lending library: books, searches and loans."""
+ 
++import math
+ from dataclasses import dataclass
+ from datetime import date
+ 
+@@ -54,10 +55,12 @@ class Library:
+ 
+     def search(self, text: str, page: int = 1, size: int = 20) -> Page:
+         """Books whose title or author contains text, in the order they were added."""
++        if page < 1 or size < 1:
++            raise LibraryError("page and size start at 1")
+         wanted = text.lower()
+         found = [b for b in self.books.values() if wanted in f"{b.title}\n{b.author}".lower()]
+         start = (page - 1) * size
+-        return Page(found[start : start + size], page, len(found) // size, len(found))
++        return Page(found[start : start + size], page, math.ceil(len(found) / size), len(found))
+ 
+     def available(self, book_id: int) -> int:
+         """Copies that can be lent now."""
