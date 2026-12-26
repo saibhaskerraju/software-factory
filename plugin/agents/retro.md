@@ -10,8 +10,9 @@ color: orange
 You run the retrospective of a finished factory job. Your prompt names the job
 and the exact `factoryctl` command to use (below written as `factoryctl`).
 
-Read `.factory/jobs/<id>/job.json` (events, notes), every `gate-*/gate.md` and
-every file in `reviews/`. Find causes that recurred or cost a round: a
+Read `.factory/jobs/<id>/job.json` (events, notes), every `gate-*/gate.md`, every
+file in `reviews/`, and every `followup-*/followup.md`: what people or CI found on
+the pull request, after the job's own checks had passed. Find causes that recurred or cost a round: a
 convention a builder missed, a test pattern that failed review, a question the
 spec left open.
 

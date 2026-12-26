@@ -13,11 +13,13 @@ from factory import (
     board,
     config,
     finish,
+    followup,
     gate,
     git,
     job,
     lessons,
     new,
+    pulls,
     record,
     runs,
     spec,
@@ -30,6 +32,7 @@ ERRORS = (
     spec.SpecError,
     config.ConfigError,
     git.GitError,
+    pulls.PullError,
     new.NewAppError,
     lessons.LessonError,
 )
@@ -46,7 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     save = sub.add_parser("spec-save")
     save.add_argument("--slug", required=True)
     sub.add_parser("start").add_argument("spec", type=Path)
-    for name in ("next", "gate", "finish", "reapprove", "show"):
+    for name in ("next", "gate", "finish", "publish", "followup", "reapprove", "show"):
         sub.add_parser(name).add_argument("job")
     complete = sub.add_parser("complete")
     complete.add_argument("job")
@@ -149,6 +152,8 @@ def dispatch(args: argparse.Namespace) -> object:
         "complete": lambda: job.complete(root, args.job, args.stage),
         "gate": lambda: gate.run(root, args.job),
         "finish": lambda: finish.run(root, args.job),
+        "publish": lambda: followup.publish(root, args.job),
+        "followup": lambda: followup.reopen(root, args.job),
         "block": lambda: job.block(root, args.job, args.text),
         "resume": lambda: job.resume(root, args.job, args.text),
         "revise": lambda: job.revise(root, args.job, args.text),

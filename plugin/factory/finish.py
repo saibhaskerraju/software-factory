@@ -15,17 +15,48 @@ def run(root: Path, job_id: str) -> dict:
     if not git.is_clean(root):
         raise record.JobError("the working tree is not clean; commit or discard changes first")
     _record_spec(root, job)
-    body = record.job_dir(root, job_id) / "pr.md"
-    body.write_text(pr_body(root, job))
+    body = body_path(root, job)
+    text = followup_section(root, job) if job.get("followups") else pr_body(root, job)
+    body.write_text(text, encoding="utf-8")
     job["status"] = "done"
     job_mod._event(job, "finished")
     job_mod.save(root, job)
     return {
         "job": job,
         "pr_body": str(body),
-        "title": f"{job['id']}: {job['title']}",
         "retro": needs_retro(job),
     }
+
+
+def body_path(root: Path, job: dict) -> Path:
+    """The pull request's text, or the section that the latest follow-up adds to it."""
+    number = job.get("followups")
+    name = f"pr-followup-{number}.md" if number else "pr.md"
+    return record.job_dir(root, job["id"]) / name
+
+
+def followup_section(root: Path, job: dict) -> str:
+    """What a follow-up did. Its first line marks it, so it is added only once."""
+    run = runs.build(root, {**job, "status": "done"})
+    commits = git.run(root, "log", "--reverse", "--format=- %h %s", f"{job['scan_base']}..HEAD")
+    lines = [
+        f"<!-- factory follow-up {job['followups']} -->",
+        f"## Follow-up {job['followups']}",
+        "",
+        "The gate passed again. Commits:",
+        *commits.splitlines(),
+        "",
+        "Reviews of these changes:",
+        *_verdicts(job),
+        "",
+        "Needs a person before merge:",
+        *([f"- {flag}" for flag in job["flags"]] or ["- Nothing new flagged by the gate."]),
+        "",
+        f"The job so far: {runs.duration(run['working_seconds'])} of work, "
+        f"{run['tokens']['input']:,} new input, {run['tokens']['cached']:,} cached input and "
+        f"{run['tokens']['output']:,} output tokens.",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def _record_spec(root: Path, job: dict) -> None:
@@ -46,7 +77,8 @@ def _record_spec(root: Path, job: dict) -> None:
 
 def needs_retro(job: dict) -> bool:
     """A retro is worth it when the job needed fixes or a person."""
-    return job["gate_failures"] > 0 or job["review_round"] > 1 or bool(job["notes"])
+    fixed = job["gate_failures"] > 0 or job["review_round"] > 1
+    return fixed or bool(job["notes"]) or bool(job.get("followups"))
 
 
 def pr_body(root: Path, job: dict) -> str:

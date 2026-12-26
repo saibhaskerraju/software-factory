@@ -17,7 +17,7 @@ creative work and never move the job on themselves.
 The picture shows every command you type, in order, and what the job does after
 step 7. The steps are explained under [Use](#use).
 
-![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, which runs git push and gh pr create to open the pull request; 8, you review and merge it. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, when the spec changes after approval, or when the plan or code changes the database, the public API or dependencies; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
+![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan, then tests, build:db, build:api, build:web, gate, review and finish, after which factoryctl publish pushes the branch and opens the pull request; 8, you review and merge it. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, when the spec changes after approval, or when the plan or code changes the database, the public API or dependencies; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
 
 | Stage | Who | Checked by `factoryctl` before the job moves on |
 |-------|-----|-------------------------------------------------|
@@ -27,7 +27,7 @@ step 7. The steps are explained under [Use](#use).
 | gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts and no changed limits |
 | review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings whose last line is `Verdict: pass/fail/fail-tests` |
 | fix / fix-tests | `builder` / `test-writer` | as above, then back through the gate |
-| finish | `factoryctl finish` | records the spec in `factory.json`, commits the [run record](#run-records), writes the PR body |
+| finish | `factoryctl finish` | records the spec in `factory.json`, commits the [run record](#run-records), writes the PR body; `factoryctl publish` then pushes and opens the pull request |
 | retro | `retro`, only if the job needed fixes or a person | records lessons fed into later briefs |
 
 The orchestrator (`/factory:run`) only relays: it asks `factoryctl next`,
@@ -111,12 +111,14 @@ under [Flow](#flow).
    `docs/specs/<id>/` and pushes. For an existing app, skip this step.
 7. **Build**: in a Claude Code session in the app repo, run
    `/factory:run docs/specs/<id>/spec.md`. It ends by pushing the branch and
-   opening the pull request (`git push`, `gh pr create`). Watch, or leave it.
+   opening the pull request (`factoryctl publish`). Watch, or leave it.
    When it stops for you, it says why and where to look. Answer on the
    [live board](#live-board), and the run carries on by itself; or answer with
    `/factory:resume <id> <answer>`, then `/factory:run <id>`. `/factory:status`
    lists the jobs and what each one waits for.
 8. **Review and merge the PR.** Check everything under "Needs a person before merge".
+   To have the factory deal with your comments or a failed check, run
+   `/factory:run <id>` again: see [After the pull request opens](#after-the-pull-request-opens).
 
 Job state lives in the app repo under `.factory/jobs/<id>/` (git-ignored
 locally): `job.json`, the briefs each agent read, gate reports with full logs,
@@ -187,6 +189,25 @@ stops the job, and you approve it or abandon the job.
 
 Set `approve_plan` (below) to `true` to stop after every plan, or to `false` to
 never stop for these changes in a feature.
+
+### After the pull request opens
+
+Comment on the pull request as you would for a colleague, on a line or in general.
+Then run `/factory:run <id>` in the app repo. The factory takes up every new comment
+and every failed check on the latest commit, and the job goes through fix, gate and
+review again. It pushes the result and adds a "Follow-up" section to the pull request.
+
+- **Nothing starts by itself.** You run the command when your comments are ready.
+- **Only comments from people with write access reach an agent**, since agents act
+  on them. Others are listed for you, including those of review bots; repeat one in
+  your own comment to have it done.
+- **The factory never replies on GitHub** or resolves a comment. That stays with you.
+- **It works from another machine or a new cloud session**: the job is rebuilt from
+  its branch, including anything you pushed to it.
+- Your own commits on the branch are taken as they are. The gate's diff scan and the
+  rule on changed tests apply only to what the follow-up adds.
+- It does not resolve merge conflicts; it tells you about them. It reads GitHub
+  Actions logs in full, and only the summary of other checks.
 
 ### Small fixes
 
@@ -285,7 +306,7 @@ tests can pass.
 |------|---------|
 | `.claude-plugin/marketplace.json` | Marketplace listing this repo's plugin |
 | `plugin/.claude-plugin/plugin.json` | The `factory` plugin |
-| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `checks` (what an agent's work must pass), `impact` (changes a person decides on), `brief` (what an agent reads first), `record` (job file names), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `runs` (run records), `usage` (what an agent run used), `version`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
+| `plugin/factory/` | `factoryctl` package: `spec`, `spec_store` (files spec drafts), `job` (state machine), `checks` (what an agent's work must pass), `impact` (changes a person decides on), `brief` (what an agent reads first), `record` (job file names), `gate`, `slop` (diff scan), `paths`, `routing`, `finish`, `followup` (publishes a job and reopens it from its pull request), `pulls` (GitHub), `runs` (run records), `usage` (what an agent run used), `version`, `new`, `lessons`, `guard`, `shell` (which files a shell command writes, for the guard), `lookup` (what a documentation lookup may send), `floor` (the factory floor, for the README and the board), `board` (live board server), `cli` |
 | `plugin/factoryctl.py`, `plugin/guard.py`, `plugin/usage.py` | Entry points for the skills and the hooks |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
