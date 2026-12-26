@@ -37,6 +37,9 @@ Repeat `factoryctl next <id>` and act on `action`:
 - `agent`: call the Agent tool with `subagent_type` `factory:<agent>`, the
   `prompt` given, unchanged, and `run_in_background: false`. Then:
   - reply starts with `BLOCKED:` → `factoryctl block <id> "<the reply>"` and go to step 3.
+  - reply starts with `WRONG TEST:` → `factoryctl wrong-test <id> "<the reply>"`. It sends the
+    job to the test-writer and back. If it returns an error, treat it like a refused
+    `complete` below.
   - otherwise run the `then` command (`factoryctl complete <id> <stage>`). If it
     returns an error, send the same agent one follow-up through a new Agent call:
     the original prompt plus "The factory refused your work: <error>. Fix exactly that."

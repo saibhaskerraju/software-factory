@@ -29,6 +29,21 @@ def test_a_missing_answer_is_refused(text: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("answer", "areas"),
+    [
+        ("none", []),
+        ("None.", []),
+        ("none (uses the installed `radix-ui`; no new packages).", []),
+        ("none, except `cn`", ["Dependencies"]),
+        ("adds `cn` (none of it at runtime)", ["Dependencies"]),
+    ],
+)
+def test_none_may_carry_a_remark(answer: str, areas: list[str]) -> None:
+    plan = f"## Needs approval\n- Database: none\n- Public API: none\n- Dependencies: {answer}\n"
+    assert impact.declared(plan) == areas
+
+
+@pytest.mark.parametrize(
     ("path", "areas"),
     [
         ("db/migrations/V002__todo.sql", ["Database"]),

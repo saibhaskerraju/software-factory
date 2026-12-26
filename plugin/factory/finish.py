@@ -68,7 +68,7 @@ def _record_spec(root: Path, job: dict) -> None:
         "spec": job["spec"],
     }
     if not record.is_fix(job):
-        entry["plan"] = str(record.plan_path(job["id"]))
+        entry["plan"] = record.plan_path(job["id"]).as_posix()
     manifest["specs"] = [s for s in manifest.get("specs", []) if s["id"] != job["id"]] + [entry]
     path.write_text(json.dumps(manifest, indent=2) + "\n")
     git.run(root, "add", "factory.json", runs.write(root, job).as_posix())
@@ -115,7 +115,9 @@ def pr_body(root: Path, job: dict) -> str:
 
 
 def _plan(job: dict) -> str:
-    return "none (small fix)" if record.is_fix(job) else f"`{record.plan_path(job['id'])}`"
+    return (
+        "none (small fix)" if record.is_fix(job) else f"`{record.plan_path(job['id']).as_posix()}`"
+    )
 
 
 def _coverage(root: Path, job: dict) -> list[str]:
