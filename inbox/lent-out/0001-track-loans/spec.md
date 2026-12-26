@@ -5,7 +5,7 @@ type: feature
 layers: [db, api, web]
 template: saibhaskerraju/fullstack
 id: 0001-track-loans
-status: draft
+status: approved
 ---
 
 ## Goal
