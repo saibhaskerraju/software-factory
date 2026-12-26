@@ -12,7 +12,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import brief, checks, config, git, record, routing, version
+from factory import brief, checks, config, formatting, git, record, routing, version
 from factory import spec as spec_mod
 
 SPECS_DIR = Path("docs/specs")
@@ -208,6 +208,7 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
     needs_approval = stage == "plan" and _plan_needs_approval(root, job)
     undecided = _undecided_changes(root, job) if job["queue"][0] == "gate" else []
     if stage in ("tests", "fix-tests"):
+        _format_tests(root, job)
         job["tests_commit"] = git.head(root)
     _event(job, "completed")
     _advance(root, job)
@@ -218,6 +219,13 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
         _wait_for_change_approval(job, undecided)
         save(root, job)
     return job
+
+
+def _format_tests(root: Path, job: dict) -> None:
+    """Format the stage's tests now: after this stage, nobody but a test-writer may."""
+    changed = git.changed_files(root, job["stage_start"], "ACMR")
+    if formatting.commit_formatted(root, changed):
+        _event(job, "tests-formatted")
 
 
 def _plan_needs_approval(root: Path, job: dict) -> bool:
@@ -367,6 +375,26 @@ def _approve_waiting(root: Path, job: dict) -> bool:
     job["approved_changes"] = [*job.get("approved_changes", []), *waiting]
     job["change_review"] = []
     return bool(waiting)
+
+
+def keep_tests(root: Path, job_id: str, reason: str) -> dict:
+    """A person accepts the test changes that blocked a builder; the job carries on from them."""
+    job = load(root, job_id)
+    if job["status"] != "blocked" or record.kind(job["stage"]) not in ("build", "fix"):
+        raise record.JobError(
+            "no builder is blocked; tests are only kept while a build or fix stage is blocked"
+        )
+    if not git.is_clean(root):
+        raise record.JobError("commit or undo the open changes first; only commits are kept")
+    kept = checks.changed_tests(root, job) if job["tests_commit"] else []
+    if not kept:
+        raise record.JobError("no test changed since the test stage; use factoryctl resume")
+    job.update(status="running", blocked_reason=None, tests_commit=git.head(root))
+    text = f"{reason} (Accepted as they are now: {', '.join(kept)}. Do not change them.)"
+    job["notes"].append({"text": text, "stage": job["stage"], "spent": False})
+    _event(job, "tests-kept", ", ".join(kept))
+    save(root, job)
+    return job
 
 
 def revise(root: Path, job_id: str, changes: str) -> dict:

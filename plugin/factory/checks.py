@@ -126,7 +126,7 @@ def _check_build(root: Path, job: dict) -> None:
 
 
 def _check_tests_untouched(root: Path, job: dict) -> None:
-    touched = [p for p in git.changed_files(root, job["tests_commit"]) if paths.is_test(p)]
+    touched = changed_tests(root, job)
     if touched:
         raise record.JobError(
             "builders may not change tests; revert: "
@@ -135,15 +135,25 @@ def _check_tests_untouched(root: Path, job: dict) -> None:
         )
 
 
+def changed_tests(root: Path, job: dict) -> list[str]:
+    """Test files that changed since the test-writer finished."""
+    return [p for p in git.changed_files(root, job["tests_commit"]) if paths.is_test(p)]
+
+
 def _check_layer(root: Path, job: dict) -> None:
-    """A build stage changes only its own layer; fix stages may change any."""
+    """A build stage changes only its own layer; fix stages may change any.
+
+    Tests have their own rule, so one that a person chose to keep is no stray here.
+    """
     layer = job["stage"].partition(":")[2]
     if not layer:
         return
     stray = [
         path
         for path in git.changed_files(root, job["stage_start"])
-        if paths.layer_of(path) not in (None, layer) and path not in slop.GENERATED
+        if paths.layer_of(path) not in (None, layer)
+        and path not in slop.GENERATED
+        and not paths.is_test(path)
     ]
     if stray:
         raise record.JobError(

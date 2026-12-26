@@ -101,6 +101,10 @@ If you change a spec after approving it, the job stops too. Commit the change, t
 run `/factory:resume <id> <why>`: it accepts the new spec and restarts the job from
 its first stage.
 
+If a builder stops because tests changed, look at the change first. To accept it, run
+`/factory:resume <id> keep the test changes, because <why>`; the job carries on from the
+tests as they are now.
+
 ### After the pull request opens
 
 Comment on the pull request as you would for a colleague, on a line or in general.
