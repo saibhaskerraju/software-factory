@@ -37,6 +37,9 @@ test per AC in frontend/e2e.
 - Public API: <what changes, or none>
 - Dependencies: <what changes, or none>
 
+## Decision records
+none, or one line per new decision/NNN-<slug>.md
+
 ## Risks and questions
 Anything the spec does not settle. Do not guess an answer.
 ```
@@ -50,6 +53,12 @@ Rules:
 - "Needs approval" tells a person what they are agreeing to. Write exactly `none`
   where nothing changes. The factory compares it with the finished code, and an
   undeclared change stops the job.
+- A choice that is hard to reverse and that no record in `decision/` settles (a new
+  library, a storage format, an outside service) gets a new record: the next free
+  number, in the format of the others. Commit it with the plan. Never edit an
+  existing record. Most plans need none.
+- Give every line of the spec's "Quality needs" that is not `none` a task, and a
+  test where one can prove it.
 - When you are not sure how a library works in the version this app pins, look it
   up with the documentation tools (`resolve-library-id`, then `query-docs`) and pass
   that version. For Azure and other Microsoft products use `microsoft_docs_search`,
@@ -59,5 +68,5 @@ Rules:
 - If the spec contradicts itself or cannot be built as written, do not write a
   plan. Reply `BLOCKED: <the exact question for a person>`.
 
-When the plan is written, commit it (`git add docs/plans && git commit -m "docs(plan): <id>"`)
+When the plan is written, commit it (`git add docs/plans decision && git commit -m "docs(plan): <id>"`)
 and reply `DONE` with a one-line summary.

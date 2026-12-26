@@ -44,7 +44,8 @@ def set_approval(root: Path, value: object) -> None:
 def write_plan(root: Path, database: str = "none") -> dict:
     text = (
         "# Plan\n\n## Criteria to tests\nAC1 AC2\n\n## Tasks\n1. do it\n\n## Needs approval\n"
-        f"- Database: {database}\n- Public API: none\n- Dependencies: none\n"
+        f"- Database: {database}\n- Public API: none\n- Dependencies: none\n\n"
+        "## Decision records\nnone\n"
     )
     commit_file(root, f"docs/plans/{ID}.md", text)
     return job.complete(root, ID, "plan")
@@ -175,3 +176,42 @@ def test_a_fix_reapproved_as_a_feature_starts_from_a_plan(app_repo: Path) -> Non
     commit_file(app_repo, SPEC, spec_text("api"))
     after = job.reapprove(app_repo, ID)
     assert (after["type"], after["stage"]) == ("feature", "plan")
+
+
+def plan_with_decisions(text: str) -> str:
+    return (
+        "AC1 AC2\n## Tasks\n1. do it\n## Needs approval\n- Database: none\n- Public API: none\n"
+        f"- Dependencies: none\n## Decision records\n{text}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("section", "file", "message"),
+    [
+        ("", None, "write 'none'"),
+        ("- decision/007-queue.md", None, "make them match"),
+        ("none", "decision/007-queue.md", "make them match"),
+        ("none", "decision/002-old.md", "do not change"),
+    ],
+)
+def test_a_plan_and_its_decision_records_must_match(
+    app_repo: Path, section: str, file: str | None, message: str
+) -> None:
+    commit_file(app_repo, "decision/002-old.md", "# ADR-002\n")
+    start_feature(app_repo)
+    if file:
+        commit_file(app_repo, file, "# changed\n")
+    commit_file(app_repo, f"docs/plans/{ID}.md", plan_with_decisions(section))
+    with pytest.raises(record.JobError, match=message):
+        job.complete(app_repo, ID, "plan")
+
+
+def test_a_new_decision_record_is_listed_for_the_person(app_repo: Path) -> None:
+    start_feature(app_repo)
+    commit_file(app_repo, "decision/007-queue.md", "# ADR-007\n")
+    commit_file(
+        app_repo, f"docs/plans/{ID}.md", plan_with_decisions("- decision/007-queue.md: a queue")
+    )
+    after = job.complete(app_repo, ID, "plan")
+    assert after["stage"] == "tests"
+    assert "decision to confirm: `decision/007-queue.md`" in finish.pr_body(app_repo, after)

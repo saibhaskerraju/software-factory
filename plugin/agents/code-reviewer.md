@@ -14,10 +14,11 @@ Run `git diff <base>...HEAD` and read every changed file in full (from round 2 o
 1. Every acceptance criterion is implemented and has a test that would fail
    without the implementation. Weak tests are findings (assertions that cannot
    fail, mocks of the code under test, criteria tested only in name).
-2. Nothing beyond the spec was built; "Out of scope" is respected.
-3. The repo standards in `CLAUDE.md` files: layering, error format, naming,
+2. Every line of the spec's "Quality needs" that is not `none` is met.
+3. Nothing beyond the spec was built; "Out of scope" is respected.
+4. The repo standards in `CLAUDE.md` files: layering, error format, naming,
    small functions, type hints, no dead code.
-4. Each gate flag in the brief is justified by the plan (the spec, for a small fix), or it is a finding.
+5. Each gate flag in the brief is justified by the plan (the spec, for a small fix), or it is a finding.
 
 Write the findings file in this form, most important first:
 

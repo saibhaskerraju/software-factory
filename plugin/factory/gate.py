@@ -19,6 +19,10 @@ BLAMED = re.compile(
     r"(?:^|[\s\"'(\[])([\w./-]+\.(?:py|pyi|ts|tsx|js|jsx|mjs|cjs))(?::\d+|\(\d+,\d+\)|::\w)",
     re.MULTILINE,
 )
+# pytest-cov and Vitest, when the tests cover too little of the code.
+COVERAGE_GAP = re.compile(
+    r"Required test coverage of \S+ not reached|Coverage for \w+ \(.*\) does not meet"
+)
 # Lines that say what failed, and the parts of them that change from run to run.
 FAILURE_LINE = re.compile(r"\b(fail(ed|ure|s)?|error|exception)\b|[✗✘×]", re.IGNORECASE)
 # Digits inside a name (test_ac1, V002__x.sql) are kept: they tell failures apart.
@@ -118,12 +122,20 @@ def _output(result: CheckResult) -> str:
 
 
 def blamed_tests(results: list[CheckResult]) -> list[str]:
-    """Test files that a failed check blamed by name and position."""
+    """Test files that a failed check blamed by name and position.
+
+    The template's own standards tests are never at fault: the code is.
+    """
     found = set()
     for result in results:
         if not result.passed:
             found |= {path.lstrip("./") for path in BLAMED.findall(_output(result))}
-    return sorted(path for path in found if paths.is_test_in_any_layer(path))
+    return sorted(p for p in found if paths.is_test_in_any_layer(p) and not paths.is_standard(p))
+
+
+def coverage_gap(results: list[CheckResult]) -> bool:
+    """True when a check failed because too little of the code is tested."""
+    return any(not r.passed and COVERAGE_GAP.search(_output(r)) for r in results)
 
 
 def failure_fingerprint(output: str) -> str:
@@ -226,11 +238,11 @@ def _record(
 
 
 def _fix_stages(results: list[CheckResult], queue: list[str]) -> list[str]:
-    """The way back to the gate: a test-writer first when a check blamed a test.
+    """The way back to the gate: a test-writer first when tests are wrong or missing.
 
-    A builder may not change tests, so a failure located in one has to reach the
+    A builder may not change tests, so a failure located in one, or a coverage gap, has to reach the
     test-writer or the job deadlocks. Both stages run: a failing check usually
     blames app code as well.
     """
-    fix = ["fix-tests"] if blamed_tests(results) else []
+    fix = ["fix-tests"] if blamed_tests(results) or coverage_gap(results) else []
     return [*fix, "fix", "gate", *[stage for stage in queue if stage != "gate"]]

@@ -132,3 +132,16 @@ def test_blocks_credentials_in_any_file_without_copying_them() -> None:
 def test_short_or_placeholder_values_are_not_credentials() -> None:
     diff = diff_adding("backend/app/x.py", 'key = "sk-short"', 'token = os.environ["TOKEN"]')
     assert slop.scan(diff, [], []) == []
+
+
+def test_blocks_a_changed_limit_whether_added_or_removed() -> None:
+    path = slop.LIMITS_FILE
+    header = f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n"
+    for line in ("+fail_under = 50", "-max-complexity = 10", "+[tool.ruff.lint.per-file-ignores]"):
+        assert rules(slop.scan(header + line, [path], [])) == {("block", "limit-changed")}
+    assert slop.scan(header + '+    "httpx>=0.29.0",', [path], []) == []
+
+
+def test_blocks_a_change_to_a_standards_check() -> None:
+    path = "backend/tests/test_architecture.py"
+    assert rules(slop.scan("", [path], [])) == {("block", "locked-path")}

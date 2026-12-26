@@ -36,7 +36,7 @@ SPEC_FILE = "docs/specs/*/spec.md"
 JOB_STATE = ".factory/jobs/*/job.json"
 REVIEWERS = ("code-reviewer", "security-reviewer", "ui-reviewer")
 ONLY_WRITES = {
-    "planner": ("docs/plans/*",),
+    "planner": ("docs/plans/*", "decision/*"),
     "test-writer": paths.TEST_GLOBS,
     **{reviewer: (".factory/jobs/*/reviews/*",) for reviewer in REVIEWERS},
     "retro": (),
@@ -181,7 +181,10 @@ def reason_to_deny(path: str, agent: str, write: bool, draft_spec: bool = False)
     if not write or (draft_spec and agent == ""):
         return None
     if paths.matches(path, paths.LOCKED_GLOBS) or fnmatch.fnmatch(path, JOB_STATE):
-        return f"{path} is locked: specs, factory.json, job state and telemetry never change here"
+        return (
+            f"{path} is locked: specs, factory.json, job state, telemetry and the checks of the "
+            "template's standards never change here"
+        )
     if agent == "builder" and paths.is_test(path):
         return f"{path} is a test; builders never change tests. Report BLOCKED if a test is wrong"
     allowed = ONLY_WRITES.get(agent)

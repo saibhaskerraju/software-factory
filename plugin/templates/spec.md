@@ -62,6 +62,16 @@ response fields, error cases with status codes. Lists are paginated.
 (web) Each screen: route, what it shows, actions, loading/empty/error states,
 and validation messages.
 
+## Quality needs
+
+What this needs beyond the standards every app already follows. One line each, with
+a number where there is one, or "none". Not needed for a fix.
+
+- Performance: e.g. the list answers in under 300 ms with 10,000 rows
+- Security: e.g. only the owner's rows are returned
+- Privacy: e.g. e-mail addresses never reach the logs
+- Logging: e.g. log the id and duration of each import
+
 ## Out of scope
 
 What this spec deliberately does not include. The factory builds nothing beyond

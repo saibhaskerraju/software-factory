@@ -33,6 +33,12 @@ CREDENTIALS = {
     "Azure account key": re.compile(r"AccountKey=[A-Za-z0-9+/]{40,}"),
 }
 CODE_SUFFIXES = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs", ".sql")
+# Limits in backend/pyproject.toml; next to dependencies, so the file is not locked.
+LIMITS_FILE = "backend/pyproject.toml"
+LIMITS = re.compile(
+    r"^[+-]\s*(fail_under|omit|exclude_(also|lines)|max-(complexity|statements)|"
+    r"(extend-)?(select|ignore|per-file-ignores))\s*=|^[+-]\s*\[.*per-file-ignores\]"
+)
 GENERATED = ("frontend/lib/api/schema.d.ts", "contract/openapi.json")
 LOCKFILES = ("package-lock.json", "uv.lock")
 MAX_NEW_FILE_LINES = 500
@@ -63,6 +69,17 @@ def added_lines(diff_text: str) -> dict[str, list[str]]:
     return added
 
 
+def _changed_limits(diff_text: str) -> list[Finding]:
+    """Lines that change what ruff or coverage demand, whether added or removed."""
+    findings, inside = [], False
+    for line in diff_text.splitlines():
+        if line.startswith("diff --git "):
+            inside = line.endswith(f" b/{LIMITS_FILE}")
+        elif inside and LIMITS.match(line):
+            findings.append(Finding("block", "limit-changed", LIMITS_FILE, line[:120]))
+    return findings
+
+
 def _skip_size_check(path: str) -> bool:
     return path in GENERATED or path.endswith(LOCKFILES)
 
@@ -91,6 +108,7 @@ def scan(
         for path in deleted
         if paths.is_test(path)
     ]
+    findings += _changed_limits(diff_text)
     findings += _protected(changed + deleted, reapproved_spec)
     return findings
 

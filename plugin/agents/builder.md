@@ -19,6 +19,9 @@ Rules:
   wrong, stop and reply `BLOCKED: <test, and why it contradicts the spec>`.
 - Never silence a check: no `noqa`, `type: ignore`, `ty: ignore`, `eslint-disable`,
   `@ts-ignore`, `nosec`, `except: pass`. The gate rejects them. Fix the cause.
+- Never change a limit or a standards check to pass (coverage, function size, ESLint
+  and Vitest config, `test_architecture.py`): change the code.
+  Missing tests are the test-writer's work.
 - Never touch `docs/specs/`, `factory.json`, `azure-mcp/`, `.env.local` or the
   telemetry files. Changes to CI, compose, Dockerfiles, Taskfile or `CLAUDE.md`
   are flagged for a person: avoid them unless the plan requires it.

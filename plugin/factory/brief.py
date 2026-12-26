@@ -98,7 +98,8 @@ STAGE_TASKS = {
     "tests-small-fix": "Write failing tests for every acceptance criterion, placed as the layers' "
     "CLAUDE.md files say, then commit them. Change only test files.",
     "fix-tests": "Fix the tests the gate or the reviewers found wrong or missing, "
-    "then commit. Change only test files. Commit nothing if every test is right.",
+    "then commit. For a coverage failure, test the behaviour in the lines it names. "
+    "Change only test files. Commit nothing if every test is right.",
     "build": "Implement the plan's tasks for the '{layer}' layer until that layer's tests "
     "pass, then commit. Never change tests.",
     "build-small-fix": "Make the smallest change in the '{layer}' layer that meets the spec and "

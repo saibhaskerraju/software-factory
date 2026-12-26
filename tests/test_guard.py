@@ -30,6 +30,10 @@ def event(root: Path, tool: str, path: str, agent: str | None = None) -> dict:
         ("Write", "frontend/app/x.test.tsx", "factory:test-writer", False),
         ("Write", "docs/plans/0001-x.md", "factory:planner", False),
         ("Write", "backend/app/x.py", "factory:planner", True),
+        ("Write", "decision/007-queue.md", "factory:planner", False),
+        ("Edit", "decision/001-tracing.md", "factory:planner", True),
+        ("Edit", "backend/tests/test_architecture.py", "factory:test-writer", True),
+        ("Edit", "frontend/vitest.config.mts", "factory:builder", True),
         (
             "Write",
             ".factory/jobs/0001-x/reviews/code-reviewer-r1.md",

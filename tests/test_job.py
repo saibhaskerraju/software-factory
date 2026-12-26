@@ -10,6 +10,7 @@ from factory import checks, config, finish, gate, job, record
 
 SPEC = Path("docs/specs/0001-todo-list/spec.md")
 NOTHING = "\n## Needs approval\n- Database: none\n- Public API: none\n- Dependencies: none\n"
+NOTHING += "\n## Decision records\nnone\n"
 PLAN = "# Plan\n\n## Criteria to tests\nAC1 AC2\n\n## Tasks\n1. do it\n" + NOTHING
 TESTS = "def test_ac1():\n    assert True\n\n\ndef test_ac2():\n    assert True\n"
 
@@ -377,7 +378,7 @@ def test_a_plan_sent_back_is_reworked_then_waits_again(app_repo: Path) -> None:
     assert "Use soft deletes." in brief and "Edit the plan" in brief
     with pytest.raises(record.JobError, match="is the same"):
         job.complete(app_repo, "0001-todo-list", "plan")
-    commit_file(app_repo, "docs/plans/0001-todo-list.md", PLAN + "Soft deletes.\n")
+    commit_file(app_repo, "docs/plans/0001-todo-list.md", "Soft deletes.\n" + PLAN)
     again = job.complete(app_repo, "0001-todo-list", "plan")
     assert (again["status"], again["plan_review"]) == ("blocked", "waiting")
     approved = job.resume(app_repo, "0001-todo-list", "good")

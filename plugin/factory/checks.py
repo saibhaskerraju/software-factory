@@ -4,7 +4,10 @@ import re
 from pathlib import Path
 
 from factory import git, impact, paths, record, slop
+from factory import spec as spec_mod
 
+DECISION = re.compile(r"decision/\d{3}-[a-z0-9]+(?:-[a-z0-9]+)*\.md")
+DECISIONS_SECTION = "Decision records"
 VERDICT = re.compile(r"Verdict:\s*(pass|fail-tests|fail)", re.IGNORECASE)
 
 
@@ -27,8 +30,37 @@ def _check_plan(root: Path, job: dict) -> None:
     if "## Tasks" not in text:
         raise record.JobError("the plan needs a '## Tasks' section")
     _declared(text)
+    _check_decisions(root, job, text)
     if job.get("plan_review") == "revise":
         _check_plan_changed(root, job)
+
+
+def _check_decisions(root: Path, job: dict, plan: str) -> None:
+    """The plan lists every decision record it adds, or 'none'; existing ones never change."""
+    text = spec_mod.sections(plan).get(DECISIONS_SECTION, "").strip()
+    named = set(DECISION.findall(text))
+    if not named and text.strip("-* .").lower() != "none":
+        raise record.JobError(
+            f"the plan needs a '## {DECISIONS_SECTION}' section: write 'none', or list each new "
+            "decision/NNN-<slug>.md"
+        )
+    changed = [p for p in git.changed_files(root, job["base"]) if p.startswith("decision/")]
+    added = set(decision_records(root, job))
+    rewritten = sorted(set(changed) - added)
+    if rewritten:
+        raise record.JobError(
+            f"decision records do not change: {', '.join(rewritten)}. Add a new one instead"
+        )
+    if named != added:
+        raise record.JobError(
+            f"the plan names {sorted(named) or 'no decision records'} but the job adds "
+            f"{sorted(added) or 'none'}; make them match and commit"
+        )
+
+
+def decision_records(root: Path, job: dict) -> list[str]:
+    """The decision records this job adds."""
+    return [p for p in git.changed_files(root, job["base"], "A") if p.startswith("decision/")]
 
 
 def _declared(plan: str) -> list[str]:
