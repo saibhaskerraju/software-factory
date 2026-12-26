@@ -9,7 +9,20 @@ import json
 from pathlib import Path
 from typing import TypeGuard
 
-from factory import board, config, finish, gate, git, job, lessons, new, record, spec, spec_store
+from factory import (
+    board,
+    config,
+    finish,
+    gate,
+    git,
+    job,
+    lessons,
+    new,
+    record,
+    runs,
+    spec,
+    spec_store,
+)
 
 ERRORS = (
     FileNotFoundError,
@@ -43,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
         cmd.add_argument("job")
         cmd.add_argument("text")
     sub.add_parser("status")
+    sub.add_parser("runs").add_argument("job", nargs="?")
     sub.add_parser("board").add_argument("--port", type=int, default=0)
     wait = sub.add_parser("wait")
     wait.add_argument("job")
@@ -143,6 +157,7 @@ def dispatch(args: argparse.Namespace) -> object:
         "reapprove": lambda: job.reapprove(root, args.job),
         "show": lambda: job.load(root, args.job),
         "status": lambda: _status(root),
+        "runs": lambda: runs.load(root, args.job) if args.job else runs.compare(root),
         "board": lambda: board.serve(root, args.port),
         "wait": lambda: job.wait_for_person(root, args.job, args.minutes * 60),
         "new": lambda: {

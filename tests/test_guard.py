@@ -21,6 +21,8 @@ def event(root: Path, tool: str, path: str, agent: str | None = None) -> dict:
         ("Write", "docs/specs/0001-x/spec.md", None, True),
         ("Edit", "factory.json", "factory:builder", True),
         ("Write", ".factory/jobs/0001-x/job.json", None, True),
+        ("Write", ".factory/jobs/0001-x/usage.jsonl", "factory:builder", True),
+        ("Write", "docs/factory/runs/0001-x.json", "factory:builder", True),
         ("Edit", "backend/app/telemetry.py", "factory:builder", True),
         ("Read", "frontend/.env.local", None, True),
         ("Read", "docs/specs/0001-x/spec.md", "factory:builder", False),

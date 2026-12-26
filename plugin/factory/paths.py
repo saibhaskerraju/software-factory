@@ -25,6 +25,7 @@ LOCKED_GLOBS = (
     "frontend/lib/log.ts",
     "decision/001-*",
     "docs/specs/*",
+    "docs/factory/runs/*",
     "factory.json",
     *STANDARD_GLOBS,
 )
