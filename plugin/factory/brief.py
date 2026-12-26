@@ -60,7 +60,13 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     if job["flags"] and job["stage"] == "review":
         lines += ["", "## Gate flags to answer", *[f"- {f}" for f in job["flags"]]]
     if job["stage"] == "review" and job.get("reviewed_head"):
-        lines += _since_last_review(job, agent)
+        lines += _since_last_review(root, job, agent)
+    if job["stage"] == "review" and job.get("followup_input"):
+        lines += [
+            "",
+            "## Asked for on the pull request",
+            f"Check that the job dealt with each item in {job['followup_input']}.",
+        ]
     open_notes = [n for n in job["notes"] if not record.spent(n)]
     if open_notes:
         lines += [
@@ -74,9 +80,16 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     return lines
 
 
-def _since_last_review(job: dict, reviewer: str) -> list[str]:
+def _since_last_review(root: Path, job: dict, reviewer: str) -> list[str]:
     """Round 2 on: read the fix, not the whole job again."""
     head, earlier = job["reviewed_head"], record.review_path(job, reviewer, job["review_round"] - 1)
+    if not (root / earlier).is_file():
+        return [
+            "",
+            "## Since the last review",
+            f"This job was reviewed up to {head[:12]}, and passed. Run `git diff {head}..HEAD` "
+            "and review all of that. Read other code only where it touches it or calls it.",
+        ]
     return [
         "",
         "## Since your last review",

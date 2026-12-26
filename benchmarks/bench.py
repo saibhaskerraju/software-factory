@@ -32,7 +32,13 @@ RESULTS = HERE / "results.jsonl"
 CLAUDE = ("claude",)
 TOOLS = "Agent Read Write Edit Grep Glob Bash"
 # Stands in for GitHub's command, so a run ends as a real one does but leaves the machine alone.
-FAKE_GH = "#!/bin/sh\necho https://example.invalid/pull/1\n"
+FAKE_GH = """#!/bin/sh
+case "$*" in
+  *POST*) echo '{"html_url": "https://example.invalid/pull/1", "number": 1}' ;;
+  api*) echo '[]' ;;
+  *) echo https://example.invalid/pull/1 ;;
+esac
+"""
 
 
 class BenchError(Exception):

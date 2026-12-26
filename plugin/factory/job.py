@@ -54,9 +54,10 @@ def start(root: Path, spec_path: Path) -> dict:
     if not git.is_clean(root):
         raise record.JobError("working tree has uncommitted changes; commit or stash them first")
     git.exclude(root, ".factory/")
-    branch = f"factory/{spec.id}"
+    branch, base_branch = f"factory/{spec.id}", git.branch(root)
     git.run(root, "checkout", "-b", branch)
     job = _new_job(root, spec, branch)
+    job["base_branch"] = base_branch
     _event(job, "started", f"layers={','.join(spec.layers)}")
     save(root, job)
     return job
@@ -78,6 +79,7 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "reviewers": routing.reviewers(spec.layers),
         "branch": branch,
         "base": head,
+        "base_branch": "",  # where the pull request goes; "" is the repo's default
         "stage": stages[0],
         "queue": stages[1:],
         "stage_start": head,
@@ -91,6 +93,8 @@ def _new_job(root: Path, spec: spec_mod.Spec, branch: str) -> dict:
         "last_gate_signature": None,
         "review_round": 1,
         "reviewed_head": None,
+        "followups": 0,  # times the job was reopened from its pull request
+        "answered": [],  # pull request comments already dealt with
         "fix_inputs": [],
         "flags": [],
         "notes": [],
@@ -263,10 +267,9 @@ def _complete_review(root: Path, job: dict) -> dict:
     if not failed:
         _advance(root, job)
         return job
-    if job["review_round"] >= config.load(root).max_review_rounds:
-        _block(
-            job, f"reviews still failing after {job['review_round']} rounds: {', '.join(failed)}"
-        )
+    rounds = job["review_round"] - job.get("rounds_before", 0)
+    if rounds >= config.load(root).max_review_rounds:
+        _block(job, f"reviews still failing after {rounds} rounds: {', '.join(failed)}")
         save(root, job)
         return job
     job["fix_inputs"] = [record.review_path(job, r).as_posix() for r in failed]
@@ -411,6 +414,63 @@ def reapprove(root: Path, job_id: str) -> dict:
     )
     _event(job, "reapproved")
     _goto(root, job, routing.stages(tuple(job["layers"]), spec.type))
+    return job
+
+
+# ---------------------------------------------------------------------- follow-up
+
+
+def rebuild(root: Path, spec_path: Path, base: str, base_branch: str, earlier: dict | None) -> dict:
+    """A finished job made again from its branch, when its own files are gone.
+
+    ``earlier`` is its committed run record, which knows the comments it dealt with.
+    """
+    spec = spec_mod.load(spec_path)
+    git.exclude(root, ".factory/")
+    known = earlier or {}
+    job = _new_job(root, spec, git.branch(root))
+    job.update(
+        base=base,
+        base_branch=base_branch,
+        stage="finish",
+        queue=[],
+        status="done",
+        review_round=max(known.get("review_rounds", 0), 1),
+        followups=known.get("followups", 0),
+        answered=known.get("answered", []),
+        earlier_run=earlier,
+    )
+    _event(job, "rebuilt")
+    save(root, job)
+    return job
+
+
+def follow_up(root: Path, job: dict, inputs: Path, stages: list[str], answered: list[str]) -> dict:
+    """Reopen a finished job for what came back on its pull request.
+
+    What the branch holds now is settled, also what a person pushed to it: tests,
+    the diff scan and approvals only look at changes from here on.
+    """
+    head = git.head(root)
+    settled = checks.unapproved_changes(root, job)
+    job.update(
+        status="running",
+        followups=job.get("followups", 0) + 1,
+        followup_input=inputs.as_posix(),
+        fix_inputs=[inputs.as_posix()],
+        answered=[*job.get("answered", []), *answered],
+        approved_changes=[*job.get("approved_changes", []), *settled],
+        gate_failures=0,
+        last_gate_signature=None,
+        flags=[],
+        rounds_before=job["review_round"],
+        review_round=job["review_round"] + 1,
+        reviewed_head=head,
+        tests_commit=head,
+        scan_base=head,
+    )
+    _event(job, "followed-up", inputs.as_posix())
+    _goto(root, job, stages)
     return job
 
 

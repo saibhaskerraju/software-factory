@@ -176,7 +176,7 @@ def ends(xs: dict[str, float]) -> list[str]:
     pr = finish + BOX_W + GAP
     retro_y = ROW + 190
     return [
-        *stage_box(pr, ROW, "pull request", "git push · gh pr create", PERSON),
+        *stage_box(pr, ROW, "pull request", "factoryctl publish", PERSON),
         arrow([(finish + BOX_W + 1, ROW + BOX_H / 2), (pr - 2, ROW + BOX_H / 2)]),
         text(pr, ROW + BOX_H + 24, "8 · you review", 14, fill=PERSON[2], font_weight="700"),
         text(pr, ROW + BOX_H + 42, "and merge it", 14, fill=PERSON[2], font_weight="700"),

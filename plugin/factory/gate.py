@@ -93,6 +93,11 @@ def _excerpt(output: str) -> str:
     )
 
 
+def tail(output: str) -> str:
+    """The last lines of a log that ends at its error."""
+    return "\n".join(output.splitlines()[-(HEAD_LINES + TAIL_LINES) :])
+
+
 def reapproved_spec(job: dict) -> str:
     """This job's spec folder, once a person has reapproved the spec; else ''."""
     reapproved = any(event["event"] == "reapproved" for event in job["events"])
@@ -100,8 +105,12 @@ def reapproved_spec(job: dict) -> str:
 
 
 def scan(root: Path, job: dict) -> list[slop.Finding]:
-    """Slop findings for the whole job diff, plus test edits after the test stage."""
-    base = job["base"]
+    """Slop findings for the job's diff, plus test edits after the test stage.
+
+    A follow-up scans only what is new: the rest passed before, and finishing the
+    job changed locked files itself.
+    """
+    base = job.get("scan_base") or job["base"]
     findings = slop.scan(
         git.diff(root, base),
         git.changed_files(root, base, "ACMR"),
@@ -189,7 +198,7 @@ def run(root: Path, job_id: str) -> dict:
     if not git.is_clean(root):
         raise record.JobError("commit all work before the gate; the working tree is not clean")
     app = config.load(root)
-    number = job["gate_failures"] + 1 + sum(1 for e in job["events"] if e["event"] == "gate-passed")
+    number = 1 + sum(e["event"] in ("gate-passed", "gate-failed") for e in job["events"])
     folder = record.job_dir(root, job_id) / f"gate-{number}"
     folder.mkdir(parents=True, exist_ok=True)
     results = [
@@ -233,16 +242,16 @@ def _record(
     if job["status"] == "blocked":
         job_mod.save(root, job)
     else:
-        job_mod._goto(root, job, _fix_stages(results, job["queue"]))
+        rest = [stage for stage in job["queue"] if stage != "gate"]
+        job_mod._goto(root, job, [*fix_stages(results), "gate", *rest])
     return {"passed": False, "report": relative, "job": job}
 
 
-def _fix_stages(results: list[CheckResult], queue: list[str]) -> list[str]:
+def fix_stages(results: list[CheckResult]) -> list[str]:
     """The way back to the gate: a test-writer first when tests are wrong or missing.
 
     A builder may not change tests, so a failure located in one, or a coverage gap, has to reach the
     test-writer or the job deadlocks. Both stages run: a failing check usually
     blames app code as well.
     """
-    fix = ["fix-tests"] if blamed_tests(results) or coverage_gap(results) else []
-    return [*fix, "fix", "gate", *[stage for stage in queue if stage != "gate"]]
+    return ["fix-tests", "fix"] if blamed_tests(results) or coverage_gap(results) else ["fix"]

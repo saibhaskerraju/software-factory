@@ -31,7 +31,7 @@ def build(root: Path, job: dict) -> dict:
     happened = Counter(event["event"] for event in events)
     agents = usage.load(root, job["id"])
     times, waiting = _times(job)
-    return {
+    run = {
         "id": job["id"],
         "title": job["title"],
         "type": job.get("type", "feature"),
@@ -44,15 +44,39 @@ def build(root: Path, job: dict) -> dict:
         "gate_failures": happened["gate-failed"],
         "review_rounds": happened["reviewed"],
         "stops": happened["blocked"],
+        "followups": job.get("followups", 0),
         "tokens": {name: sum(run[name] for run in agents) for name in COUNTS},
         "stages": _stages(events, times),
         "agents": [{k: v for k, v in run.items() if k != "run"} for run in agents],
         "not_measured": _not_measured(events, agents),
+        "answered": job.get("answered", []),
+    }
+    return _joined(job["earlier_run"], run) if job.get("earlier_run") else run
+
+
+def _joined(earlier: dict, run: dict) -> dict:
+    """A rebuilt job's record, with what its first session committed added in."""
+    stages = {stage["stage"]: dict(stage) for stage in earlier["stages"]}
+    for stage in run["stages"]:
+        known = stages.setdefault(stage["stage"], {**stage, "runs": 0, "seconds": 0})
+        known["runs"] += stage["runs"]
+        known["seconds"] += stage["seconds"]
+    return {
+        **run,
+        "started": earlier["started"],
+        **{key: earlier[key] + run[key] for key in AVERAGED},
+        "tokens": {name: earlier["tokens"][name] + run["tokens"][name] for name in COUNTS},
+        "stages": list(stages.values()),
+        "agents": earlier["agents"] + run["agents"],
+        "not_measured": sorted({*earlier["not_measured"], *run["not_measured"]}),
     }
 
 
 def _times(job: dict) -> tuple[Counter, int]:
-    """Seconds the job spent in each stage, and seconds it waited for a person."""
+    """Seconds the job spent in each stage, and seconds it waited for a person.
+
+    Time between the end of a job and its follow-up is neither.
+    """
     events = job["events"]
     ends = [event["at"] for event in events[1:]]
     ends.append(events[-1]["at"] if job["status"] in ENDED else datetime.now(UTC).isoformat())
@@ -61,6 +85,8 @@ def _times(job: dict) -> tuple[Counter, int]:
     for event, end in zip(events, ends, strict=True):
         if event["event"] == "blocked" or event["event"] in ANSWERS:
             stopped = event["event"] == "blocked"
+        if event["event"] in ("finished", "rebuilt"):
+            continue
         gap = datetime.fromisoformat(end) - datetime.fromisoformat(event["at"])
         if stopped:
             waiting += round(gap.total_seconds())
@@ -109,7 +135,7 @@ def load(root: Path, job_id: str) -> dict:
 
 
 LISTED = ("id", "type", "status", "factory", "working_seconds", "waiting_seconds")
-LISTED += ("gate_failures", "review_rounds", "stops", "tokens", "not_measured")
+LISTED += ("gate_failures", "review_rounds", "stops", "followups", "tokens", "not_measured")
 AVERAGED = ("working_seconds", "waiting_seconds", "gate_failures", "review_rounds", "stops")
 
 
@@ -121,7 +147,7 @@ def compare(root: Path) -> dict:
         if run["status"] == "done":
             groups.setdefault((run["factory"]["build"], run["type"]), []).append(run)
     return {
-        "runs": [{key: run[key] for key in LISTED} for run in runs],
+        "runs": [{key: run.get(key) for key in LISTED} for run in runs],
         "averages": [_average(*key, group) for key, group in groups.items()],
     }
 

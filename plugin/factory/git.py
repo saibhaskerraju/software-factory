@@ -29,6 +29,11 @@ def head(root: Path) -> str:
     return run(root, "rev-parse", "HEAD").strip()
 
 
+def branch(root: Path) -> str:
+    """The branch checked out now, or '' when there is none."""
+    return run(root, "branch", "--show-current").strip()
+
+
 def is_clean(root: Path) -> bool:
     """True when there are no uncommitted or untracked changes."""
     return run(root, "status", "--porcelain").strip() == ""
