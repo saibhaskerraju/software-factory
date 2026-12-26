@@ -28,6 +28,7 @@ In `plugin/factory/`:
 | `job` | the state machine: what runs next, and every write to `job.json` |
 | `routing` | which stages and reviewers a job gets |
 | `checks` | what an agent's work must pass before the job moves on |
+| `formatting` | formats new tests before a builder sees them |
 | `impact` | changes that a person decides on |
 | `brief` | what an agent reads first |
 | `gate` | runs the app's checks |

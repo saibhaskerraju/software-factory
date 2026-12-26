@@ -54,7 +54,7 @@ def _parser() -> argparse.ArgumentParser:
     complete = sub.add_parser("complete")
     complete.add_argument("job")
     complete.add_argument("stage")
-    for name in ("block", "resume", "revise", "note", "abandon"):
+    for name in ("block", "resume", "revise", "keep-tests", "note", "abandon"):
         cmd = sub.add_parser(name)
         cmd.add_argument("job")
         cmd.add_argument("text")
@@ -157,6 +157,7 @@ def dispatch(args: argparse.Namespace) -> object:
         "block": lambda: job.block(root, args.job, args.text),
         "resume": lambda: job.resume(root, args.job, args.text),
         "revise": lambda: job.revise(root, args.job, args.text),
+        "keep-tests": lambda: job.keep_tests(root, args.job, args.text),
         "note": lambda: job.note(root, args.job, args.text),
         "abandon": lambda: job.abandon(root, args.job, args.text),
         "reapprove": lambda: job.reapprove(root, args.job),
