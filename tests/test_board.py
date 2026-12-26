@@ -1,6 +1,8 @@
 """The live board shows job files and answers through the job module; it trusts only its URL."""
 
 import json
+import shlex
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -109,3 +111,22 @@ def test_waiting_returns_once_a_person_answers(app_repo: Path) -> None:
     answer = threading.Timer(0.3, job.resume, (app_repo, JOB, "blue"))
     answer.start()
     assert job.wait_for_person(app_repo, JOB, seconds=5, poll=0.05)["status"] == "running"
+
+
+def test_tail_reads_only_the_end_of_a_long_log(tmp_path: Path) -> None:
+    log = tmp_path / "check-1.log"
+    log.write_text("".join(f"line {n} {'x' * 100}\n" for n in range(5000)))
+    lines = board.tail(log)
+    assert len(lines) == board.TAIL
+    assert lines[-1].startswith("line 4999 ")
+    log.write_text("only\ntwo\n")
+    assert board.tail(log) == ["only", "two"]
+
+
+def test_own_window_command_starts_a_board(app_repo: Path) -> None:
+    command = board.own_window(app_repo, windows=False)
+    assert board.own_window(app_repo, windows=True) == f"& {command}"
+    with subprocess.Popen(shlex.split(command), stdout=subprocess.PIPE, text=True) as running:
+        assert running.stdout is not None
+        assert "token=" in json.loads(running.stdout.readline())["url"]
+        running.terminate()

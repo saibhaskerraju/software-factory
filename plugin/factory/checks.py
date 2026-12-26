@@ -131,7 +131,7 @@ def _check_tests_untouched(root: Path, job: dict) -> None:
         raise record.JobError(
             "builders may not change tests; revert: "
             + ", ".join(touched)
-            + ". If a test is wrong, report BLOCKED with the reason."
+            + ". If a test is wrong, report WRONG TEST with the reason."
         )
 
 

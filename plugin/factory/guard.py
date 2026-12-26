@@ -186,7 +186,7 @@ def reason_to_deny(path: str, agent: str, write: bool, draft_spec: bool = False)
             "checks of the template's standards never change here"
         )
     if agent == "builder" and paths.is_test(path):
-        return f"{path} is a test; builders never change tests. Report BLOCKED if a test is wrong"
+        return f"{path} is a test; builders never change tests. Report WRONG TEST if one is"
     allowed = ONLY_WRITES.get(agent)
     if allowed is not None and not paths.matches(path, allowed):
         return f"the {agent} agent may not write {path}"

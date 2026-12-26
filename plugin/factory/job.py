@@ -16,6 +16,7 @@ from factory import brief, checks, config, formatting, git, record, routing, ver
 from factory import spec as spec_mod
 
 SPECS_DIR = Path("docs/specs")
+MAX_TEST_REPORTS = 2  # wrong tests a job's builders may report before a person decides
 
 
 def load(root: Path, job_id: str) -> dict:
@@ -166,7 +167,7 @@ def _agent_action(root: Path, job: dict) -> dict:
         "stage": job["stage"],
         "agent": agent,
         "prompt": f"Factory job {job['id']}, stage {job['stage']}. "
-        f"Read {path.relative_to(root)} first and do exactly what it says.",
+        f"Read {path.relative_to(root).as_posix()} first and do exactly what it says.",
         "then": f"factoryctl complete {job['id']} {job['stage']}",
     }
 
@@ -178,7 +179,7 @@ def _review_action(root: Path, job: dict) -> dict:
         path = brief.write_brief(root, job, reviewer)
         outputs[reviewer] = {
             "prompt": f"Factory job {job['id']}, review round {round_}. "
-            f"Read {path.relative_to(root)} first and do exactly what it says.",
+            f"Read {path.relative_to(root).as_posix()} first and do exactly what it says.",
             "writes": str(record.review_path(job, reviewer).as_posix()),
         }
     return {
@@ -218,6 +219,29 @@ def complete(root: Path, job_id: str, stage: str) -> dict:
     elif undecided:
         _wait_for_change_approval(job, undecided)
         save(root, job)
+    return job
+
+
+def wrong_test(root: Path, job_id: str, report: str) -> dict:
+    """A builder says a test contradicts the spec: the test-writer decides, then the stage reruns.
+
+    After MAX_TEST_REPORTS a person decides, so the two agents cannot disagree forever.
+    """
+    job = load(root, job_id)
+    if job["status"] != "running" or record.kind(job["stage"]) not in ("build", "fix"):
+        raise record.JobError("only a running build or fix stage can report a wrong test")
+    if not git.is_clean(root):
+        raise record.JobError("commit the stage's work first; the working tree is not clean")
+    checks.CHECKS[record.kind(job["stage"])](root, job)
+    number = job.get("test_reports", 0) + 1
+    if number > MAX_TEST_REPORTS:
+        return block(root, job_id, f"a builder still finds a test wrong: {report}")
+    path = record.job_dir(root, job_id) / f"wrong-test-{number}.md"
+    path.write_text(f"# A builder reports a wrong test\n\n{report}\n", encoding="utf-8")
+    job["test_reports"] = number
+    job["fix_inputs"] = [*job["fix_inputs"], path.relative_to(root).as_posix()]
+    _event(job, "wrong-test", report)
+    _goto(root, job, ["fix-tests", job["stage"], *job["queue"]])
     return job
 
 

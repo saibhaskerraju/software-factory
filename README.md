@@ -105,6 +105,9 @@ If a builder stops because tests changed, look at the change first. To accept it
 `/factory:resume <id> keep the test changes, because <why>`; the job carries on from the
 tests as they are now.
 
+A builder that finds a test which contradicts the spec reports it, and the test-writer
+checks it. After two reports in one job, the job stops for you.
+
 ### After the pull request opens
 
 Comment on the pull request as you would for a colleague, on a line or in general.
@@ -143,6 +146,10 @@ factory floor from the README picture, live:
   stores your answer for the next agent, and a `/factory:run` that is waiting
   carries on by itself. "Abandon" stops the job for good. While a job runs,
   "Send note" reaches the next agent's brief.
+
+Claude Code may stop the board after it has been idle for a while and the computer is
+short of memory. The job carries on without it. For a long job, run the board in a
+terminal of its own instead: `/factory:board` prints the command.
 
 The board decides nothing: it reads the job files, and its buttons call the
 same code as `factoryctl resume`, `revise`, `note` and `abandon`. It listens on

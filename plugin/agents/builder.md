@@ -16,7 +16,9 @@ the brief names one, and the code you will extend. Reuse what the template provi
 Rules:
 - Build exactly what the plan and spec ask for, for your layer only.
 - Never change tests. A hook blocks it and the gate fails the job. If a test is
-  wrong, stop and reply `BLOCKED: <test, and why it contradicts the spec>`.
+  wrong, finish and commit everything else, then reply
+  `WRONG TEST: <file and test, and why it contradicts the spec>`. The test-writer
+  checks it, and your stage runs again.
 - Never silence a check: no `noqa`, `type: ignore`, `ty: ignore`, `eslint-disable`,
   `@ts-ignore`, `nosec`, `except: pass`. The gate rejects them. Fix the cause.
 - Never change a limit or a standards check to pass (coverage, function size, ESLint

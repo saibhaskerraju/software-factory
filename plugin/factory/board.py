@@ -7,7 +7,9 @@ nothing: it reads the job files, and its buttons call the same job functions as
 
 import hmac
 import json
+import os
 import secrets
+import sys
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,16 +36,23 @@ ACTIONS = {
 }
 SHOWN = ("id", "title", "stage", "queue", "status", "blocked_reason", "gate_failures")
 SHOWN += ("review_round", "branch", "layers", "notes", "plan_review", "change_review")
-TAIL = 40
+TAIL, TAIL_BYTES = 40, 64 * 1024
 POLL_SECONDS, HEARTBEAT_SECONDS = 0.5, 15.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 
 def tail(path: Path, count: int = TAIL) -> list[str]:
-    """The last lines of a text file, or none if it does not exist yet."""
+    """The last lines of a text file, or none if it does not exist yet.
+
+    Reads only the file's end: a gate log grows to many megabytes while it is watched.
+    """
     if not path.exists():
         return []
-    return path.read_text(encoding="utf-8", errors="replace").splitlines()[-count:]
+    with path.open("rb") as file:
+        start = max(0, file.seek(0, os.SEEK_END) - TAIL_BYTES)
+        file.seek(start)
+        lines = file.read().decode("utf-8", errors="replace").splitlines()
+    return lines[1 if start else 0 :][-count:]
 
 
 def activity(root: Path, job_id: str) -> list[dict]:
@@ -215,11 +224,18 @@ class Handler(BaseHTTPRequestHandler):
         """Quiet: the board's terminal shows only its URL."""
 
 
+def own_window(root: Path, windows: bool = os.name == "nt") -> str:
+    """The command that runs this board in a terminal of its own, outside Claude Code."""
+    script = STATIC.parent / "factoryctl.py"
+    call = f'"{sys.executable}" -X utf8 "{script}" --root "{root}" board'
+    return f"& {call}" if windows else call
+
+
 def serve(root: Path, port: int = 0) -> None:
     """Print the URL as one JSON line, then serve until interrupted."""
     config.load(root)
     server = BoardServer(root, port)
-    print(json.dumps({"url": server.url}), flush=True)
+    print(json.dumps({"url": server.url, "own_window": own_window(root)}), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
