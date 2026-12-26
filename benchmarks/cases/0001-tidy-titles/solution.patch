@@ -1,0 +1,14 @@
+diff --git a/backend/app/library.py b/backend/app/library.py
+index 1f4dca4..bfb55a4 100644
+--- a/backend/app/library.py
++++ b/backend/app/library.py
+@@ -48,6 +48,9 @@ class Library:
+ 
+     def add_book(self, title: str, author: str, copies: int = 1) -> Book:
+         """Add a book and give it the next id."""
++        title, author = title.strip(), author.strip()
++        if not title or not author:
++            raise LibraryError("a book needs a title and an author")
+         book = Book(len(self.books) + 1, title, author, copies)
+         self.books[book.id] = book
+         return book

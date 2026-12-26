@@ -1,0 +1,100 @@
+diff --git a/backend/app/library.py b/backend/app/library.py
+index 1f4dca4..dc67171 100644
+--- a/backend/app/library.py
++++ b/backend/app/library.py
+@@ -3,6 +3,8 @@
+ from dataclasses import dataclass
+ from datetime import date
+ 
++HOLD_DAYS = 3
++
+ 
+ class LibraryError(Exception):
+     """The request is not possible; the message says why."""
+@@ -29,6 +31,16 @@ class Loan:
+     returned_on: date | None = None
+ 
+ 
++@dataclass
++class Hold:
++    """A member's place in the queue for a book; ready once a copy is kept for them."""
++
++    book_id: int
++    member: str
++    placed_on: date
++    ready_on: date | None = None
++
++
+ @dataclass(frozen=True)
+ class Page:
+     """One page of search results. Pages count from 1."""
+@@ -45,6 +57,7 @@ class Library:
+     def __init__(self) -> None:
+         self.books: dict[int, Book] = {}
+         self.loans: dict[int, Loan] = {}
++        self.holds: list[Hold] = []
+ 
+     def add_book(self, title: str, author: str, copies: int = 1) -> Book:
+         """Add a book and give it the next id."""
+@@ -62,11 +75,14 @@ class Library:
+     def available(self, book_id: int) -> int:
+         """Copies that can be lent now."""
+         lent = [n for n in self.loans.values() if n.book_id == book_id and not n.returned_on]
+-        return self._book(book_id).copies - len(lent)
++        return self._book(book_id).copies - len(lent) - len(self._ready(book_id))
+ 
+     def lend(self, book_id: int, member: str, today: date) -> Loan:
+         """Lend a copy to a member."""
+-        if self.available(book_id) < 1:
++        kept = next((h for h in self._ready(book_id) if h.member == member), None)
++        if kept:
++            self.holds.remove(kept)
++        elif self.available(book_id) < 1:
+             raise LibraryError(f"no copy of book {book_id} is available")
+         loan = Loan(len(self.loans) + 1, book_id, member, today)
+         self.loans[loan.id] = loan
+@@ -78,12 +94,44 @@ class Library:
+         if loan.returned_on:
+             raise LibraryError(f"loan {loan_id} is already returned")
+         loan.returned_on = today
++        self._keep_for_next(loan.book_id, today)
+         return loan
+ 
+     def loans_of(self, member: str) -> list[Loan]:
+         """A member's open loans, oldest first."""
+         return [n for n in self.loans.values() if n.member == member and not n.returned_on]
+ 
++    def place_hold(self, book_id: int, member: str, today: date) -> Hold:
++        """Join the queue for a book that is out."""
++        if self.available(book_id) > 0:
++            raise LibraryError(f"book {book_id} is available")
++        if any(h.member == member for h in self.holds_for(book_id)):
++            raise LibraryError(f"{member} already holds book {book_id}")
++        if any(n.book_id == book_id for n in self.loans_of(member)):
++            raise LibraryError(f"{member} has book {book_id} on loan")
++        hold = Hold(book_id, member, today)
++        self.holds.append(hold)
++        return hold
++
++    def holds_for(self, book_id: int) -> list[Hold]:
++        """A book's holds, in the order they were placed."""
++        return [h for h in self.holds if h.book_id == book_id]
++
++    def expire_holds(self, today: date) -> None:
++        """Drop holds that were ready for too long and keep their copies for the next."""
++        late = [h for h in self.holds if h.ready_on and (today - h.ready_on).days > HOLD_DAYS]
++        for hold in late:
++            self.holds.remove(hold)
++            self._keep_for_next(hold.book_id, today)
++
++    def _ready(self, book_id: int) -> list[Hold]:
++        return [h for h in self.holds_for(book_id) if h.ready_on]
++
++    def _keep_for_next(self, book_id: int, today: date) -> None:
++        waiting = next((h for h in self.holds_for(book_id) if not h.ready_on), None)
++        if waiting:
++            waiting.ready_on = today
++
+     def _book(self, book_id: int) -> Book:
+         if book_id not in self.books:
+             raise LibraryError(f"there is no book {book_id}")
