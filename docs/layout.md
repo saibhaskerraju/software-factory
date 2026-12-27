@@ -11,7 +11,7 @@
 | `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board` |
 | `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups; SubagentStop usage of the factory's agents |
-| `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn) |
+| `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn, shadcn/ui) |
 | `plugin/templates/spec.md` | The spec template |
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |

@@ -202,8 +202,9 @@ def decide(event: dict) -> str | None:
     root = app_root(cwd.resolve())
     if root is None:
         return None
-    if lookup.is_lookup(event.get("tool_name", "")):
-        return lookup.reason_to_deny(event.get("tool_input") or {})
+    tool = event.get("tool_name", "")
+    if lookup.is_lookup(tool):
+        return lookup.reason_to_deny(tool, event.get("tool_input") or {})
     for path, write in inside(targets(event), cwd, root.resolve()):
         reason = reason_to_deny(path, agent, write, is_draft_spec(root.resolve(), path))
         if reason is not None:
@@ -233,9 +234,10 @@ def question_for(event: dict) -> str | None:
 
 def approves_lookup(event: dict) -> bool:
     """True for a lookup by an agent whose job includes them, inside an app."""
+    tool = event.get("tool_name", "")
     return (
-        lookup.is_lookup(event.get("tool_name", ""))
-        and agent_name(event.get("agent_type")) in lookup.READERS
+        lookup.is_lookup(tool)
+        and agent_name(event.get("agent_type")) in lookup.readers(tool)
         and app_root(Path(event.get("cwd") or ".").resolve()) is not None
     )
 

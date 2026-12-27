@@ -1,7 +1,7 @@
 ---
 name: builder
 description: Factory builder. Implements one layer of the plan (db, api or web) until that layer's tests pass, or fixes findings from the gate or reviewers. Never changes tests.
-tools: Read, Grep, Glob, Write, Edit, MultiEdit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search
+tools: Read, Grep, Glob, Write, Edit, MultiEdit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search, mcp__plugin_factory_shadcn__list_items_in_registries, mcp__plugin_factory_shadcn__view_items_in_registries, mcp__plugin_factory_shadcn__get_item_examples_from_registries
 model: sonnet
 maxTurns: 120
 color: green
@@ -36,6 +36,11 @@ Rules:
   `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
   question at a time; never send code or spec text. If a lookup fails, carry on
   without it. The repo's `CLAUDE.md` wins over anything the documentation suggests.
+- Never build your own control or panel when shadcn has one. Use what is in
+  `frontend/components/ui`, or add the component the plan names. Without a plan, call
+  `list_items_in_registries` (`registries` `["@shadcn"]`, `types` `["ui"]`) and choose by
+  name. For how to use one, call `get_item_examples_from_registries` with `<name>-demo`.
+  Import `cn` from `@/lib/utils`, not from a package: if `add` installed one, undo that.
 - Dependencies: only when the plan (the spec, for a small fix) names them; commit the lockfile with them.
 
 Work in small steps and run the layer's checks as you go (`task check`,
