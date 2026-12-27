@@ -40,6 +40,32 @@ def test_layer_of() -> None:
 
 
 @pytest.mark.parametrize(
+    "path",
+    [
+        "backend/app/query_tracing.py",
+        "backend/tests/test_telemetry.py",
+        "backend/tests/app_insights.py",
+        "backend/tests/db/test_query_tracing.py",
+        "db/.sqlfluff",
+        "db/migrations/.sqlfluff",
+        ".sqlfluffignore",
+        ".squawk.toml",
+    ],
+)
+def test_tracing_and_the_migration_checks_are_locked(path: str) -> None:
+    assert paths.matches(path, paths.LOCKED_GLOBS)
+
+
+def test_migrations_and_other_database_tests_are_not_locked() -> None:
+    for path in (
+        "db/migrations/V002__x.sql",
+        "backend/tests/db/test_todos.py",
+        "backend/app/db.py",
+    ):
+        assert not paths.matches(path, paths.LOCKED_GLOBS)
+
+
+@pytest.mark.parametrize(
     "path", ["codeql/scan.py", "codeql/python-policy/queries/HttpxOnly.ql", "compose.codeql.yml"]
 )
 def test_the_codeql_scan_is_locked(path: str) -> None:

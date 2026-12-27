@@ -14,10 +14,15 @@ SUPPRESSIONS = {
     "skipped-test": re.compile(
         r"pytest\.mark\.(skip|xfail)|pytest\.skip\(|\b(it|test|describe)\.(skip|only|todo)\(|\btest\.fixme\("
     ),
+    "sqlfluff-noqa": re.compile(r"--\s*(noqa|sqlfluff:)"),
+    "squawk-ignore-file": re.compile(r"squawk-ignore-file"),
     "nosec": re.compile(r"#\s*nosec"),
     "swallowed-error": re.compile(r"except[^:]*:\s*pass\s*$|\bcatch\s*(\([^)]*\))?\s*\{\s*\}"),
     "coverage-exclusion": re.compile(r"pragma:\s*no\s*cover|\b(istanbul|c8|v8)\s+ignore\b"),
 }
+# Skips one check of one migration statement. A spec can need that, such as for
+# dropping a column, so a person confirms it before merge.
+SQUAWK_IGNORE = re.compile(r"squawk-ignore(?!-file)\b")
 # An error handler opened on one added line and left empty on the next. A
 # comment on either line explains the handler, so it is not flagged.
 PY_EXCEPT_OPEN = re.compile(r"^\s*except\b[^:#]*:\s*$")
@@ -100,6 +105,7 @@ def scan(
     for path, lines in added_lines(diff_text).items():
         if path.endswith(CODE_SUFFIXES) and path not in GENERATED:
             findings += _suppressions(path, lines) + _empty_handlers(path, lines)
+            findings += _skipped_migration_checks(path, lines)
         findings += _credentials(path, lines)
         if not _skip_size_check(path) and len(lines) > MAX_NEW_FILE_LINES:
             findings.append(Finding("flag", "large-change", path, f"{len(lines)} lines added"))
@@ -119,6 +125,14 @@ def _suppressions(path: str, lines: list[str]) -> list[Finding]:
         for line in lines
         for rule, pattern in SUPPRESSIONS.items()
         if pattern.search(line)
+    ]
+
+
+def _skipped_migration_checks(path: str, lines: list[str]) -> list[Finding]:
+    return [
+        Finding("flag", "squawk-ignore", path, line.strip()[:120])
+        for line in lines
+        if SQUAWK_IGNORE.search(line)
     ]
 
 

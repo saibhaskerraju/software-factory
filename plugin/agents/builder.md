@@ -22,7 +22,7 @@ Rules:
 - Never silence a check: no `noqa`, `type: ignore`, `ty: ignore`, `eslint-disable`,
   `@ts-ignore`, `nosec`, `except: pass`. The gate rejects them. Fix the cause.
 - Never change a limit or a standards check to pass (coverage, function size, ESLint
-  and Vitest config, `test_architecture.py`): change the code.
+  and Vitest config, `test_architecture.py`, the tracing tests, SQLFluff and Squawk settings): change the code.
   Missing tests are the test-writer's work.
 - The gate also scans public apps with CodeQL. If the repo has `codeql/README.md`, read
   its rules before you write code. Never change `codeql/` or `compose.codeql.yml`, and
@@ -31,7 +31,9 @@ Rules:
 - Never touch `docs/specs/`, `factory.json`, `azure-mcp/`, `.env.local` or the
   telemetry files. Changes to CI, compose, Dockerfiles, Taskfile or `CLAUDE.md`
   are flagged for a person: avoid them unless the plan requires it.
-- Migrations are forward-only Flyway files; never edit one that is committed.
+- Migrations are forward-only Flyway files; never edit one that is committed. If Squawk
+  refuses one, write it the way its message says. `-- squawk-ignore <rule>` is only for
+  a change the spec asks for, with the reason in a comment: a person confirms each one.
 - When the API changes, run `task contract:update` and commit the regenerated
   `contract/openapi.json` and `frontend/lib/api/schema.d.ts`.
 - When you are not sure how a library works in the version this app pins, look it

@@ -145,3 +145,21 @@ def test_blocks_a_changed_limit_whether_added_or_removed() -> None:
 def test_blocks_a_change_to_a_standards_check() -> None:
     path = "backend/tests/test_architecture.py"
     assert rules(slop.scan("", [path], [])) == {("block", "locked-path")}
+
+
+def test_a_skipped_migration_check_goes_to_a_person() -> None:
+    path = "db/migrations/V003__drop_email.sql"
+    diff = diff_adding(
+        path, "-- squawk-ignore ban-drop-column", "ALTER TABLE users DROP COLUMN email;"
+    )
+    assert rules(slop.scan(diff, [path], [])) == {("flag", "squawk-ignore")}
+
+
+def test_blocks_switching_the_migration_checks_off() -> None:
+    path = "db/migrations/V003__x.sql"
+    for line, rule in (
+        ("-- squawk-ignore-file", "squawk-ignore-file"),
+        ("SELECT 1; -- noqa: LT01", "sqlfluff-noqa"),
+        ("-- sqlfluff:rules:off", "sqlfluff-noqa"),
+    ):
+        assert rules(slop.scan(diff_adding(path, line), [path], [])) == {("block", rule)}
