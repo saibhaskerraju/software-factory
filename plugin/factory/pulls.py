@@ -86,6 +86,11 @@ def find(root: Path, branch: str) -> dict | None:
     return None
 
 
+def is_private(root: Path) -> bool:
+    """True unless anyone can see the repo."""
+    return json.loads(_gh(root, REPO))["private"]
+
+
 def conflicts(root: Path, number: int) -> bool:
     """True when the pull request conflicts with its base. Only its own page says so."""
     return json.loads(_gh(root, f"{REPO}/pulls/{number}")).get("mergeable") is False

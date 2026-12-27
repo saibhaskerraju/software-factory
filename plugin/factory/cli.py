@@ -69,6 +69,7 @@ def _parser() -> argparse.ArgumentParser:
     new_app.add_argument("--owner", required=True)
     new_app.add_argument("--workdir", type=Path, default=Path.cwd())
     new_app.add_argument("--template", default=new.DEFAULT_TEMPLATE)
+    new_app.add_argument("--private", action="store_true")
     lesson = sub.add_parser("lesson")
     lesson_sub = lesson.add_subparsers(dest="lesson_command", required=True)
     add = lesson_sub.add_parser("add")
@@ -168,7 +169,12 @@ def dispatch(args: argparse.Namespace) -> object:
         "board": lambda: board.serve(root, args.port),
         "wait": lambda: job.wait_for_person(root, args.job, args.minutes * 60),
         "new": lambda: {
-            "app": str(new.create(args.spec, args.owner, args.workdir.resolve(), args.template))
+            "app": str(
+                new.create(
+                    args.spec, args.owner, args.workdir.resolve(), args.template, args.private
+                )
+            ),
+            "visibility": "private" if args.private else "public",
         },
         "lesson": lambda: _lesson(root, args),
     }

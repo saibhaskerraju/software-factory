@@ -31,7 +31,8 @@ In `plugin/factory/`:
 | `formatting` | formats new tests before a builder sees them |
 | `impact` | changes that a person decides on |
 | `brief` | what an agent reads first |
-| `gate` | runs the app's checks |
+| `gate` | runs the app's checks, then the CodeQL scan |
+| `codeql` | what the gate scans with CodeQL, and what the scan says |
 | `slop` | scans the diff for shortcuts and changed limits |
 | `finish` | the last commit and the pull request text |
 | `followup` | publishes a job, and reopens it from its pull request |

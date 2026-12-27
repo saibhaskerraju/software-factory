@@ -37,3 +37,10 @@ def test_layer_of() -> None:
             "README.md",
         )
     ] == ["db", "api", "api", "web", None]
+
+
+@pytest.mark.parametrize(
+    "path", ["codeql/scan.py", "codeql/python-policy/queries/HttpxOnly.ql", "compose.codeql.yml"]
+)
+def test_the_codeql_scan_is_locked(path: str) -> None:
+    assert paths.matches(path, paths.LOCKED_GLOBS)

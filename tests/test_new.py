@@ -34,6 +34,7 @@ def fake_gh(remote: Path, calls: list[tuple[str, ...]]):
             calls.append(args)
             return ""
         if args[0] == "gh":
+            calls.append(args[4:5])
             target = args[3].split("/")[1]
             real(cwd, "git", "clone", "-q", str(remote), target)
             for key, value in (
@@ -62,7 +63,19 @@ def test_creates_inits_and_commits_the_spec(tmp_path: Path, template: Path, monk
     assert '"layers": ["db", "api"]' in (app / "factory.json").read_text()
     assert git(app, "status", "--porcelain") == ""
     assert "origin/main" in git(app, "branch", "-r")
-    assert calls == [("task", "contract:update")]
+    assert calls == [("--public",), ("task", "contract:update")]
+
+
+def test_a_private_app_only_when_asked(tmp_path: Path, template: Path, monkeypatch) -> None:
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(new, "_run", fake_gh(template, calls))
+    spec = tmp_path / "inbox/spec.md"
+    spec.parent.mkdir()
+    spec.write_text(spec_text("web"))
+    workdir = tmp_path / "apps"
+    workdir.mkdir()
+    new.create(spec, "someone", workdir, private=True)
+    assert calls == [("--private",)]
 
 
 def test_refuses_a_draft_spec(tmp_path: Path) -> None:

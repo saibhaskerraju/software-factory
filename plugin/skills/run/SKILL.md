@@ -45,7 +45,9 @@ Repeat `factoryctl next <id>` and act on `action`:
     the original prompt plus "The factory refused your work: <error>. Fix exactly that."
     Then run `complete` again. If it is refused a second time, `factoryctl block`
     with the error and go to step 3.
-- `gate`: run `factoryctl gate <id>`. It runs the app's checks; this can take minutes.
+- `gate`: run `factoryctl gate <id>`. It runs the app's checks, then scans the
+  changed code with CodeQL in a public repo; this can take minutes. If the job is now
+  `blocked`, go to step 3.
   Report one line: passed, or failed with the report path.
 - `review`: start every agent in `agents` in parallel (one message, several Agent
   calls, `subagent_type` `factory:<name>`, its `prompt`, `run_in_background: false`).

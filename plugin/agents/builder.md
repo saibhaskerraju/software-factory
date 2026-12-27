@@ -24,6 +24,10 @@ Rules:
 - Never change a limit or a standards check to pass (coverage, function size, ESLint
   and Vitest config, `test_architecture.py`): change the code.
   Missing tests are the test-writer's work.
+- The gate also scans public apps with CodeQL. If the repo has `codeql/README.md`, read
+  its rules before you write code. Never change `codeql/` or `compose.codeql.yml`, and
+  do not run the scan yourself: the gate does, and gives you what it found. If a
+  finding is wrong, reply `BLOCKED:` with the finding and the reason.
 - Never touch `docs/specs/`, `factory.json`, `azure-mcp/`, `.env.local` or the
   telemetry files. Changes to CI, compose, Dockerfiles, Taskfile or `CLAUDE.md`
   are flagged for a person: avoid them unless the plan requires it.

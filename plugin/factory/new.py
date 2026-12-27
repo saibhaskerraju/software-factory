@@ -30,8 +30,17 @@ def _run(cwd: Path, *args: str) -> str:
     return result.stdout
 
 
-def create(inbox_spec: Path, owner: str, workdir: Path, template: str = DEFAULT_TEMPLATE) -> Path:
-    """Validate the spec, create <owner>/<app> from the template, init it, add the spec."""
+def create(
+    inbox_spec: Path,
+    owner: str,
+    workdir: Path,
+    template: str = DEFAULT_TEMPLATE,
+    private: bool = False,
+) -> Path:
+    """Validate the spec, create <owner>/<app> from the template, init it, add the spec.
+
+    Public unless asked otherwise: CodeQL may only scan public code.
+    """
     spec = spec_mod.load(inbox_spec)
     if spec.type == "fix":
         raise NewAppError("a new app starts with a feature: set 'type: feature' in the spec")
@@ -44,7 +53,7 @@ def create(inbox_spec: Path, owner: str, workdir: Path, template: str = DEFAULT_
         "repo",
         "create",
         f"{owner}/{spec.app}",
-        "--private",
+        "--private" if private else "--public",
         "--template",
         template,
         "--clone",

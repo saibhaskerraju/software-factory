@@ -24,6 +24,8 @@ LOCKED_GLOBS = (
     "frontend/components/app-insights-provider.tsx",
     "frontend/lib/log.ts",
     "decision/001-*",
+    "codeql/*",
+    "compose.codeql.yml",
     "docs/specs/*",
     "docs/factory/runs/*",
     "factory.json",

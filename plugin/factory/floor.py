@@ -316,9 +316,9 @@ def stage_plaques(spots: dict[str, Spot]) -> list[Plaque]:
 
 
 def locked_examples() -> str:
-    """A few of the locked paths, as folders, read from paths.LOCKED_GLOBS."""
+    """The first locked paths that are folders, read from paths.LOCKED_GLOBS: few enough to fit."""
     folders = [g.removesuffix("/*") for g in paths.LOCKED_GLOBS if g.endswith("/*")]
-    return " · ".join(folders)
+    return " · ".join(folders[:3])
 
 
 def side_parts(spots: dict[str, Spot]) -> tuple[list[Box], list[Plaque]]:

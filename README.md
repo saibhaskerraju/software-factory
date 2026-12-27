@@ -57,9 +57,11 @@ see [Small fixes](#small-fixes).
    `status: approved` and commit. Claude is blocked from writing that line, and
    the factory refuses specs that are not approved or still have open questions.
 6. **New app only**: in a session in this repo, run
-   `/factory:new inbox/<app>/<id>/spec.md`. It creates a private repo from the
-   template, keeps only the spec's layers, commits the spec to
-   `docs/specs/<id>/` and pushes. For an existing app, skip this step.
+   `/factory:new inbox/<app>/<id>/spec.md`. It creates a public repo from the
+   template, keeps only the spec's layers, commits the spec to `docs/specs/<id>/`
+   and pushes. Anyone can read a public repo: add `--private` for confidential work,
+   which then is [not scanned with CodeQL](#codeql). For an existing app, skip this
+   step.
 7. **Build**: in a Claude Code session in the app repo, run
    `/factory:run docs/specs/<id>/spec.md`. It ends by pushing the branch and
    opening the pull request (`factoryctl publish`). Watch, or leave it.
@@ -185,7 +187,7 @@ is listed as not measured. The totals leave out the session that runs
 | plan (not for a small fix) | `planner` | `docs/plans/<id>.md` exists, maps every AC, has `## Tasks`, says what needs approval, lists its new decision records |
 | tests | `test-writer` | only test files changed; every AC named by a test this job added |
 | build:db / api / web | `builder`, once per layer | no test changed since the test stage; no file of another layer changed |
-| gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts and no changed limits |
+| gate | `factoryctl gate` (no agent) | the app's checks (`task verify`) pass; the diff scan finds no shortcuts and no changed limits; CodeQL finds nothing in the changed folders of a public app |
 | review | `code-reviewer`, `security-reviewer` (db/api), `ui-reviewer` (web), in parallel | each writes findings whose last line is `Verdict: pass/fail/fail-tests` |
 | fix / fix-tests | `builder` / `test-writer` | as above, then back through the gate |
 | finish | `factoryctl finish` | records the spec in `factory.json`, commits the [run record](#run-records), writes the PR body; `factoryctl publish` then pushes and opens the pull request |
@@ -251,6 +253,23 @@ coverage and logging, in every app made from the current template. The factory a
   pull request lists it for you to confirm. Existing records never change.
 
 An app made from an older template keeps the checks it was made with.
+
+### CodeQL
+
+Apps made from the current template bring a CodeQL scan with their own rules
+(`codeql/README.md` in the app). Once every other check passes, the gate runs it on
+each folder the job changed, one at a time:
+
+```bash
+docker compose -f compose.codeql.yml run --rm --build codeql backend
+```
+
+- **Findings** go to the builder as a list of `path:line:column: rule: message`. It
+  changes the code, and the whole gate runs again, within the usual limits.
+- **If CodeQL itself fails**, the job stops for you with the log: no agent can fix that.
+- **Private repos are not scanned**, because CodeQL's free licence covers public code
+  only. The pull request says so. Do not use a public repo for confidential work.
+- No agent runs the scan, or may change its rules.
 
 ## Settings
 
