@@ -5,10 +5,10 @@ import os
 import re
 import signal
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from factory import config, git, paths, record, slop
+from factory import codeql, config, git, paths, pulls, record, slop
 from factory import job as job_mod
 
 HEAD_LINES, TAIL_LINES = 40, 80
@@ -37,6 +37,7 @@ class CheckResult:
     passed: bool
     excerpt: str
     log: Path
+    identity: str = ""  # what failed, when the check can say it better than its log
 
 
 def run_check(root: Path, command: str, log: Path, timeout: float = 1800) -> CheckResult:
@@ -161,9 +162,49 @@ def failure_fingerprint(output: str) -> str:
 
 def signature(results: list[CheckResult], blocks: list[slop.Finding]) -> str:
     """Identity of a failure, to detect a job that is not converging."""
-    parts = [f"{r.command}:{failure_fingerprint(_output(r))}" for r in results if not r.passed]
+    parts = [
+        f"{r.command}:{r.identity or failure_fingerprint(_output(r))}"
+        for r in results
+        if not r.passed
+    ]
     parts += [f"{f.rule}:{f.path}" for f in blocks]
     return hashlib.sha256("|".join(sorted(parts)).encode()).hexdigest()[:16]
+
+
+def scan_code(root: Path, folder: Path, targets: list[str], timeout: float) -> list[CheckResult]:
+    """Scan each target with CodeQL, one after the other: a scan needs a lot of memory."""
+    return [
+        _scan_result(
+            run_check(root, codeql.command(name), folder / f"check-codeql-{name}.log", timeout)
+        )
+        for name in targets
+    ]
+
+
+def _scan_result(result: CheckResult) -> CheckResult:
+    """A failed scan reports its findings alone. With none, CodeQL itself failed."""
+    found = [] if result.passed else codeql.findings(_output(result))
+    if not found:
+        return result
+    return replace(result, excerpt=_excerpt("\n".join(found)), identity=codeql.identity(found))
+
+
+def _broken(scans: list[CheckResult]) -> CheckResult | None:
+    """The first scan that failed without a finding: nothing in the code can fix that."""
+    return next((s for s in scans if not s.passed and not s.identity), None)
+
+
+def _to_scan(root: Path, job: dict) -> tuple[list[str], list[slop.Finding]]:
+    """The folders to scan with CodeQL, and a flag when the licence forbids it.
+
+    Asked before the checks run, so a job that GitHub cannot answer for stops at once.
+    """
+    targets = codeql.folders(root, git.changed_files(root, job["base"]))
+    if not targets or not pulls.is_private(root):
+        return targets, []
+    detail = "CodeQL is free for public repos only; make the repo public to scan it"
+    where = f"{', '.join(targets)} (the repo is private)"
+    return [], [slop.Finding("flag", "not-scanned-with-codeql", where, detail)]
 
 
 def report(results: list[CheckResult], findings: list[slop.Finding]) -> str:
@@ -198,20 +239,35 @@ def run(root: Path, job_id: str) -> dict:
     if not git.is_clean(root):
         raise record.JobError("commit all work before the gate; the working tree is not clean")
     app = config.load(root)
+    targets, unscanned = _to_scan(root, job)
     number = 1 + sum(e["event"] in ("gate-passed", "gate-failed") for e in job["events"])
     folder = record.job_dir(root, job_id) / f"gate-{number}"
     folder.mkdir(parents=True, exist_ok=True)
+    timeout = app.check_timeout_minutes * 60
     results = [
-        run_check(root, cmd, folder / f"check-{i}.log", app.check_timeout_minutes * 60)
+        run_check(root, cmd, folder / f"check-{i}.log", timeout)
         for i, cmd in enumerate(app.checks, 1)
     ]
-    findings = scan(root, job)
-    report_path = folder / "gate.md"
-    report_path.write_text(report(results, findings))
+    findings = scan(root, job) + unscanned
     blocks = [f for f in findings if f.severity == "block"]
+    ready = all(r.passed for r in results) and not blocks
+    scans = scan_code(root, folder, targets, timeout) if ready else []
+    results += scans
+    report_path = folder / "gate.md"
+    report_path.write_text(report(results, findings), encoding="utf-8")
+    if broken := _broken(scans):
+        return _stop(root, job, broken, report_path)
     passed = all(r.passed for r in results) and not blocks
     sig = signature(results, blocks)
     return _record(root, job, app, results, passed, sig, findings, report_path)
+
+
+def _stop(root: Path, job: dict, broken: CheckResult, report_path: Path) -> dict:
+    """CodeQL itself failed: a person has to look. The gate runs again after they answer."""
+    log = broken.log.relative_to(root).as_posix()
+    job_mod._block(job, f"CodeQL could not run, so the code is not scanned; see {log}")
+    job_mod.save(root, job)
+    return {"passed": False, "report": report_path.relative_to(root).as_posix(), "job": job}
 
 
 def _record(

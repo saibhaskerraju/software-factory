@@ -13,6 +13,9 @@ TEST_GLOBS = (
 # The template's own checks of its standards. A person changes them, never a job.
 STANDARD_GLOBS = (
     "backend/tests/test_architecture.py",
+    "backend/tests/test_telemetry.py",
+    "backend/tests/app_insights.py",
+    "backend/tests/db/test_query_tracing.py",
     "frontend/app/rendering.test.ts",
     "frontend/eslint.config.mjs",
     "frontend/vitest.config.mts",
@@ -21,9 +24,15 @@ STANDARD_GLOBS = (
 LOCKED_GLOBS = (
     "azure-mcp/*",
     "backend/app/telemetry.py",
+    "backend/app/query_tracing.py",
     "frontend/components/app-insights-provider.tsx",
     "frontend/lib/log.ts",
     "decision/001-*",
+    "codeql/*",
+    "compose.codeql.yml",
+    # Settings of the migration checks. A new file of either kind would loosen them.
+    "*.sqlfluff*",
+    "*.squawk.toml",
     "docs/specs/*",
     "docs/factory/runs/*",
     "factory.json",
