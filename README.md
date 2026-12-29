@@ -224,14 +224,20 @@ documentation, so they do not write from outdated memory:
 |---------|-----|
 | [Context7](https://context7.com) | Next.js, FastAPI, SQLAlchemy and other libraries |
 | [Microsoft Learn](https://learn.microsoft.com/training/support/mcp) | Azure, Application Insights and other Microsoft products |
+| [shadcn/ui](https://ui.shadcn.com/docs/mcp) | which ready-made components exist, what they need and how to use them (planner and builder only) |
 
-Both work as installed, with no account. Context7 then has a low rate limit; for a
+All three work with no account. Context7 then has a low rate limit; for a
 higher one, create a free key at [context7.com](https://context7.com/dashboard)
 and set `CONTEXT7_API_KEY` in your environment.
 
+The shadcn server runs on your computer: it needs Node.js 20.18.1 or later, and about 275 MB of
+memory in every session where the plugin is on. To stop it, turn it off under
+`/mcp`; the agents then follow the app's `CLAUDE.md` alone. The guard lets agents
+use only shadcn's own registry, because anyone can publish another one.
+
 If a service is down or its limit is reached, jobs still run; the agents just
-work without lookups. If your network blocks hosts, allow `mcp.context7.com` and
-`learn.microsoft.com`. A lookup goes to an outside service, so the guard refuses
+work without lookups. If your network blocks hosts, allow `mcp.context7.com`,
+`learn.microsoft.com` and `ui.shadcn.com`. A lookup goes to an outside service, so the guard refuses
 one that is long, spans lines or holds a credential, and approves the rest so
 that a job does not stop to ask.
 

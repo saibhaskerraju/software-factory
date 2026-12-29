@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Factory planner. Turns an approved spec into docs/plans/<id>.md with small ordered tasks per layer and a map from every acceptance criterion to the tests that prove it. Used by /factory:run at the plan stage only.
-tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search
+tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search, mcp__plugin_factory_shadcn__list_items_in_registries, mcp__plugin_factory_shadcn__view_items_in_registries, mcp__plugin_factory_shadcn__get_item_examples_from_registries
 model: opus
 maxTurns: 40
 color: blue
@@ -65,6 +65,14 @@ Rules:
   `microsoft_code_sample_search` and `microsoft_docs_fetch` instead. Ask one short
   question at a time; never send code or spec text. If a lookup fails, carry on
   without it. The repo's `CLAUDE.md` wins over anything the documentation suggests.
+- For every control or panel a screen needs, look in `frontend/components/ui` first.
+  If it is not there, call `list_items_in_registries` once, with `registries`
+  `["@shadcn"]` and `types` `["ui"]`, and choose by name: a side panel is `sheet` or
+  `sidebar`. Then call `view_items_in_registries` with `@shadcn/<name>` for the packages it
+  needs. In the web tasks, write each component and `npx shadcn@latest add <name>`.
+  A package that `frontend/package.json` lacks goes under "Needs approval", except `cn`:
+  the app has its own in `lib/utils.ts`. If shadcn has nothing that fits, say so under
+  "Risks and questions"; never plan a home-made control without saying it.
 - If the spec contradicts itself or cannot be built as written, do not write a
   plan. Reply `BLOCKED: <the exact question for a person>`.
 
