@@ -34,6 +34,12 @@ reach:
 - end-to-end: with a web layer, one Playwright test per AC in frontend/e2e,
   plus the resource's create-read-update-delete journey.
 
+A fourth tier, performance (k6 in perf/, ADR-009), is not per AC and is outside
+`task verify`. Give it a row only for an AC that states a performance
+requirement - a latency, a throughput or an error-rate target. Name the figure
+the AC gives in the row; a scenario with no target produces a number nobody can
+act on. Most jobs add no row here.
+
 ## Tasks
 ### db
 1. ... (only for layers in the job, in the order db, api, web)

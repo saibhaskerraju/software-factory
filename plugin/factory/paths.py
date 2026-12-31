@@ -11,6 +11,10 @@ TEST_GLOBS = (
     # The integration tier (ADR-008): the test-writer writes these, the builder
     # may not, and they count towards a criterion like any other test.
     "bruno/*",
+    # The performance tier (ADR-009). Same reason, with one difference: a
+    # scenario is written only for a criterion that states a performance
+    # requirement, so most jobs add none.
+    "perf/*",
     "scripts/test_*.py",
 )
 # The template's own checks of its standards. A person changes them, never a job.
@@ -22,6 +26,10 @@ STANDARD_GLOBS = (
     "frontend/app/rendering.test.ts",
     "frontend/eslint.config.mjs",
     "frontend/vitest.config.mts",
+    # Where the performance thresholds live, as vitest.config.mts is where the
+    # coverage ones live. A run's rate and duration are environment variables,
+    # so no job needs to edit this to tune one.
+    "perf/lib/config.js",
 )
 # Never changed by an agent; a diff touching them fails the gate.
 LOCKED_GLOBS = (
@@ -55,7 +63,7 @@ SENSITIVE_GLOBS = (
 SECRET_GLOBS = ("*.env.local", ".env.local")
 LAYER_GLOBS = {
     "db": ("db/*",),
-    "api": ("backend/*", "contract/*", "bruno/*"),
+    "api": ("backend/*", "contract/*", "bruno/*", "perf/*"),
     "web": ("frontend/*",),
 }
 
