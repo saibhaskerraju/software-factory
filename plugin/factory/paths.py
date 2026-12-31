@@ -8,6 +8,9 @@ TEST_GLOBS = (
     "frontend/*.test.ts",
     "frontend/*.test.tsx",
     "frontend/vitest.setup.ts",
+    # The integration tier (ADR-008): the test-writer writes these, the builder
+    # may not, and they count towards a criterion like any other test.
+    "bruno/*",
     "scripts/test_*.py",
 )
 # The template's own checks of its standards. A person changes them, never a job.
@@ -52,7 +55,7 @@ SENSITIVE_GLOBS = (
 SECRET_GLOBS = ("*.env.local", ".env.local")
 LAYER_GLOBS = {
     "db": ("db/*",),
-    "api": ("backend/*", "contract/*"),
+    "api": ("backend/*", "contract/*", "bruno/*"),
     "web": ("frontend/*",),
 }
 

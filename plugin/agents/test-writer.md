@@ -24,8 +24,14 @@ Read, in this order:
 Rules the factory checks:
 - Every criterion gets at least one test that names its id (`AC3`) where the
   layer's `CLAUDE.md` says: in a test's docstring or title.
-- You may only change test files: `backend/tests/`, `frontend/e2e/`,
+- You may only change test files: `backend/tests/`, `bruno/`, `frontend/e2e/`,
   `frontend/**/*.test.ts(x)`. A hook blocks anything else.
+- Three tiers, in the order of authority ADR-008 sets: unit < integration
+  (Bruno) < end-to-end (Playwright). Write the tier the plan's row names, and
+  do not prove the same thing twice: where a higher tier can show a behaviour,
+  the lower one stays shallow. Each layer's `CLAUDE.md` says what its tiers own.
+- Every Bruno request asserts something. One with no assertions passes as long
+  as it got a response, which is worse than no request at all.
 - No skipped, `only`, `todo` or `xfail` tests.
 
 Library documentation:

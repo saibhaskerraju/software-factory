@@ -15,8 +15,9 @@ the brief names one, and the code you will extend. Reuse what the template provi
 
 Rules:
 - Build exactly what the plan and spec ask for, for your layer only.
-- Never change tests. A hook blocks it and the gate fails the job. If a test is
-  wrong, finish and commit everything else, then reply
+- Never change tests, the Bruno collection in `bruno/` included: it is the
+  integration tier, not configuration (ADR-008). A hook blocks it and the gate
+  fails the job. If a test is wrong, finish and commit everything else, then reply
   `WRONG TEST: <file and test, and why it contradicts the spec>`. The test-writer
   checks it, and your stage runs again.
 - Never silence a check: no `noqa`, `type: ignore`, `ty: ignore`, `eslint-disable`,

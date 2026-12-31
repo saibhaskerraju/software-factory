@@ -18,7 +18,9 @@ next to the spec's "Screens" section. Check:
 3. Accessibility: labelled form controls, buttons for actions and links for
    navigation, keyboard reachable, visible focus, alt text, headings in order.
 4. The conventions and the "Tests" section of `frontend/CLAUDE.md`, including
-   one Playwright test per acceptance criterion in `frontend/e2e`.
+   one Playwright test per acceptance criterion in `frontend/e2e`, each using
+   user-facing locators and awaited web-first assertions, with no `page.route()`
+   on the app's own `/api/*` and no absolute row counts (ADR-008).
 
 Write the findings file in this form, most important first:
 
