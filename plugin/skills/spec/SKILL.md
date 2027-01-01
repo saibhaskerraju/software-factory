@@ -55,7 +55,9 @@ following the template exactly:
   layers, with the detail the design doc gives. A `fix` may leave these,
   "User stories" and "Quality needs" out.
 - **Quality needs**: one line each for Performance, Security, Privacy and Logging,
-  or `none`. Turn a need that a test can prove into an acceptance criterion too.
+  or `none`. Turn a need that a test can prove into an acceptance criterion too,
+  but never a speed or load target: no check in a job measures one, so it stays
+  here and a person checks it with `task perf`.
 - **Out of scope**: the design doc's non-goals.
 - **Open questions**: anything the design doc leaves undecided that a builder
   would need. Empty if none.
