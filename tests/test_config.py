@@ -64,5 +64,5 @@ def test_a_broken_manifest_is_refused(tmp_path: Path, text: str, message: str) -
         config.load(tmp_path)
 
 
-def test_approval_is_asked_when_it_matters_by_default(tmp_path: Path) -> None:
-    assert config.load(write(tmp_path)).approve_plan == config.WHEN_IT_MATTERS
+def test_every_plan_is_approved_by_default(tmp_path: Path) -> None:
+    assert config.load(write(tmp_path)).approve_plan is True

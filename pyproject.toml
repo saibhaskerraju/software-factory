@@ -23,6 +23,10 @@ select = ["E", "F", "W", "I", "B", "UP"]
 [tool.ruff.lint.isort]
 known-first-party = ["factory", "conftest", "test_job", "bench", "app"]
 
+[tool.ty.src]
+# Hidden tests import the sample app, which only exists once a benchmark builds it.
+exclude = ["benchmarks/cases/*/hidden"]
+
 [tool.ty.environment]
 python-version = "3.12"
 extra-paths = ["plugin", "benchmarks"]

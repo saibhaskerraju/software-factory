@@ -25,6 +25,8 @@ COVERAGE_GAP = re.compile(
 )
 # Lines that say what failed, and the parts of them that change from run to run.
 FAILURE_LINE = re.compile(r"\b(fail(ed|ure|s)?|error|exception)\b|[✗✘×]", re.IGNORECASE)
+# Task names the task each command belongs to; a name with "_" first is a helper.
+STEP = re.compile(r"^task: \[([a-z][\w:-]*)\]", re.MULTILINE)
 # Digits inside a name (test_ac1, V002__x.sql) are kept: they tell failures apart.
 VOLATILE = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{7,40}\b|(?<![A-Za-z_])\d+(\.\d+)?", re.IGNORECASE)
 
@@ -141,6 +143,11 @@ def blamed_tests(results: list[CheckResult]) -> list[str]:
         if not result.passed:
             found |= {path.lstrip("./") for path in BLAMED.findall(_output(result))}
     return sorted(p for p in found if paths.is_test_in_any_layer(p) and not paths.is_standard(p))
+
+
+def steps(output: str) -> list[str]:
+    """The tasks a check ran, in order: check, test, bruno, e2e."""
+    return list(dict.fromkeys(STEP.findall(output)))
 
 
 def coverage_gap(results: list[CheckResult]) -> bool:
@@ -286,6 +293,10 @@ def _record(
     if passed:
         job_mod._event(job, "gate-passed", relative)
         job["last_gate_signature"], job["fix_inputs"] = None, []
+        job["tested"] = {
+            "commit": git.head(root),
+            "checks": [{"command": r.command, "steps": steps(_output(r))} for r in results],
+        }
         job_mod._advance(root, job)
         return {"passed": True, "report": relative, "job": job}
     job["gate_failures"] += 1

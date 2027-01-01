@@ -3,6 +3,7 @@ name: security-reviewer
 description: Factory security reviewer for jobs with a database or API. Reviews the diff for injection, data exposure, unsafe input handling and secrets, and writes a findings file ending in a verdict.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
+effort: medium
 maxTurns: 40
 color: red
 ---

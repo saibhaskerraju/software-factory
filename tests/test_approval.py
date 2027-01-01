@@ -71,15 +71,24 @@ def start_fix(root: Path) -> dict:
     return job.start(root, root / SPEC)
 
 
-def test_by_default_a_plan_that_changes_nothing_important_does_not_stop(app_repo: Path) -> None:
+def test_by_default_every_plan_stops(app_repo: Path) -> None:
     set_approval(app_repo, None)
+    start_feature(app_repo)
+    after = write_plan(app_repo)
+    assert (after["status"], after["plan_review"]) == ("blocked", "waiting")
+
+
+def test_when_it_matters_a_plan_that_changes_nothing_important_does_not_stop(
+    app_repo: Path,
+) -> None:
+    set_approval(app_repo, "when_it_matters")
     start_feature(app_repo)
     after = write_plan(app_repo)
     assert (after["status"], after["stage"]) == ("running", "tests")
 
 
-def test_by_default_a_plan_that_changes_the_database_stops(app_repo: Path) -> None:
-    set_approval(app_repo, None)
+def test_when_it_matters_a_plan_that_changes_the_database_stops(app_repo: Path) -> None:
+    set_approval(app_repo, "when_it_matters")
     start_feature(app_repo)
     after = write_plan(app_repo, "adds table todo")
     assert (after["status"], after["plan_review"]) == ("blocked", "waiting")

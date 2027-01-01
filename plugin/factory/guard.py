@@ -19,7 +19,6 @@ to make. Those are not denied; where the running job says the file should not
 be changing, the hook asks the person to confirm instead.
 """
 
-import fnmatch
 import json
 import re
 import sys
@@ -32,7 +31,8 @@ WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 APPROVAL = re.compile(r"^status:\s*approved\b", re.MULTILINE | re.IGNORECASE)
 APPROVAL_ANYWHERE = re.compile(r"status:\s*approved\b", re.IGNORECASE)
 DRAFT_STATUS = re.compile(r"^status:\s*draft\b", re.MULTILINE | re.IGNORECASE)
-SPEC_FILE = "docs/specs/*/spec.md"
+# A spec, and what /factory:spec files beside it: EGM documents and reference images.
+SPEC_PARTS = re.compile(r"(docs/specs/[^/]+)/(?:spec\.md|(?:egm|screens)(?:/.*)?)")
 JOB_STATE = (".factory/jobs/*/job.json", ".factory/jobs/*/usage.jsonl")
 REVIEWERS = ("code-reviewer", "security-reviewer", "ui-reviewer")
 ONLY_WRITES = {
@@ -108,13 +108,12 @@ def approves_a_spec(event: dict, agent: str) -> bool:
 
 
 def is_draft_spec(root: Path, path: str) -> bool:
-    """A spec in this app that is still a draft; the main session may refine it."""
-    file = root / path
-    return (
-        fnmatch.fnmatch(path, SPEC_FILE)
-        and file.is_file()
-        and DRAFT_STATUS.search(file.read_text(encoding="utf-8")) is not None
-    )
+    """Part of a spec that is still a draft; the main session may refine it."""
+    part = SPEC_PARTS.fullmatch(path)
+    if part is None:
+        return False
+    spec = root / part.group(1) / "spec.md"
+    return spec.is_file() and DRAFT_STATUS.search(spec.read_text(encoding="utf-8")) is not None
 
 
 def running_job(root: Path) -> dict | None:

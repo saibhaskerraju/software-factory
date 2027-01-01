@@ -22,6 +22,7 @@ from factory import (
     pulls,
     record,
     runs,
+    screens,
     spec,
     spec_store,
 )
@@ -87,6 +88,7 @@ def _split(value: str) -> list[str]:
 
 def _spec_summary(path: Path, draft: bool = False) -> dict:
     found = spec.load_draft(path) if draft else spec.load(path)
+    screens.check(path)
     return {
         "id": found.id,
         "title": found.title,

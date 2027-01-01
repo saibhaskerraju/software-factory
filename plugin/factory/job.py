@@ -12,7 +12,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from factory import brief, checks, config, formatting, git, record, routing, version
+from factory import brief, checks, config, formatting, git, record, routing, screens, version
 from factory import spec as spec_mod
 
 SPECS_DIR = Path("docs/specs")
@@ -49,6 +49,7 @@ def start(root: Path, spec_path: Path) -> dict:
     """Validate an approved spec against the app and open a job on a new branch."""
     app = config.load(root)
     spec = spec_mod.load(spec_path)
+    screens.check(spec_path)
     _check_spec_fits_app(root, spec, app)
     if (record.job_dir(root, spec.id) / "job.json").exists():
         raise record.JobError(f"job {spec.id} exists; continue it with: factoryctl next {spec.id}")
@@ -451,6 +452,7 @@ def reapprove(root: Path, job_id: str) -> dict:
     """Accept an edited spec: validate it again and restart from the first stage."""
     job = load(root, job_id)
     spec = spec_mod.load(root / job["spec"])
+    screens.check(root / job["spec"])
     if not git.is_clean(root):
         raise record.JobError("commit the edited spec first")
     job.update(

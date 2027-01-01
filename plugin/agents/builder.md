@@ -3,6 +3,7 @@ name: builder
 description: Factory builder. Implements one layer of the plan (db, api or web) until that layer's tests pass, or fixes findings from the gate or reviewers. Never changes tests.
 tools: Read, Grep, Glob, Write, Edit, MultiEdit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search, mcp__plugin_factory_shadcn__list_items_in_registries, mcp__plugin_factory_shadcn__view_items_in_registries, mcp__plugin_factory_shadcn__get_item_examples_from_registries
 model: sonnet
+effort: medium
 maxTurns: 120
 color: green
 ---

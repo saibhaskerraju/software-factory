@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from factory import git
+from factory import git, screens
 from factory import spec as spec_mod
 
 DEFAULT_TEMPLATE = "saibhaskerraju/fullstack"
@@ -42,6 +42,7 @@ def create(
     Public unless asked otherwise: CodeQL may only scan public code.
     """
     spec = spec_mod.load(inbox_spec)
+    screens.check(inbox_spec)
     if spec.type == "fix":
         raise NewAppError("a new app starts with a feature: set 'type: feature' in the spec")
     target = workdir / spec.app

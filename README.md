@@ -51,8 +51,9 @@ see [Small fixes](#small-fixes).
    what the design does not state (app name, layers, type, quality needs), writes
    the spec in the factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
-   app), and moves the EGM files into an `egm/` folder beside it. Optionally run
-   `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
+   app), and moves the EGM files into an `egm/` folder beside it. For an app with
+   screens it also asks whether you have [designs for them](#how-the-screens-look).
+   Optionally run `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
 5. **Approve it yourself**: read it, make sure "Open questions" is empty, set
    `status: approved` and commit. Claude is blocked from writing that line, and
    the factory refuses specs that are not approved or still have open questions.
@@ -81,10 +82,37 @@ criteria and what is out of scope. The job skips the plan; tests, build, gate an
 review stay the same. If the fix changes the database, the public API or
 dependencies, the job always stops and asks you, whatever `approve_plan` says.
 
+### How the screens look
+
+`/factory:spec` asks "Do you have designs for the screens?". Give the screens in the order
+a person meets them, and say what each one is for:
+
+| Answer | What you type next |
+|---|---|
+| **No** | nothing: Claude describes the screens from the design doc |
+| **Image files** | `Folder: C:\designs\library`, then `1. list.png: find a book and see if it is available`, one line per screen |
+| **Figma** | `1. <frame link>: find a book and see if it is available`, one line per screen |
+
+Claude writes this into the spec's "Screens" section: order, purpose, data, actions and
+states. Check it there before you approve. You never point at the designs again.
+
+- **Image files** give the closest match: they are copied to `screens/` next to the spec, and
+  the planner, the builder and `ui-reviewer` open them. Agents match layout and style, not
+  exact pixels. In a cloud session, commit the files first: it cannot see your computer.
+- **Figma** is read once, while the spec is written. Connect it first with
+  `claude plugin install figma@claude-plugins-official`, then sign in under `/mcp`. To copy a
+  link, right-click the frame and choose "Copy link to selection". Figma limits how often a free
+  seat may read. Agents in a job see only what the spec says, so when the look matters, export
+  the frames as PNG, about 1280 pixels wide, and answer "Image files".
+- To add a picture later, put it in the spec's `screens/` folder and commit it before the job starts.
+- In a public repo these pictures are public too. Use `--private` for a client's designs.
+
+With or without designs, `task e2e` saves a picture of each passing test's last screen, and
+`ui-reviewer` opens them to find broken layouts.
+
 ### When a job stops for your approval
 
-A plan says whether it changes the database, the public API or dependencies. If it
-does, the job stops after the plan and you pick one of three answers, on the board
+A feature stops after its plan. Read it, then pick one of three answers, on the board
 or as a command:
 
 - approve it: `/factory:resume <id> <notes>`;
@@ -92,12 +120,13 @@ or as a command:
   plan and the job stops for you again;
 - reject it: "Abandon" on the board, or `factoryctl abandon <id> <reason>`.
 
+A plan says whether it changes the database, the public API or dependencies.
 `factoryctl` compares the finished code with what you approved each time the job
 reaches the gate. A change to one of those three that the plan did not announce
 stops the job, and you approve it or abandon the job.
 
-Set `approve_plan` (below) to `true` to stop after every plan, or to `false` to
-never stop for these changes in a feature.
+To be asked less, set `approve_plan` (below) to `"when_it_matters"`, which stops only for
+a plan that changes one of those three, or to `false` to never stop a feature for them.
 
 If you change a spec after approving it, the job stops too. Commit the change, then
 run `/factory:resume <id> <why>`: it accepts the new spec and restarts the job from
@@ -205,8 +234,10 @@ the work.
 
 ### Models and tokens
 
-Each model is set where it runs, so a job costs the same whatever model your
-session uses:
+Each model is set where it runs, so a job does not depend on the model your
+session uses. Every agent runs at medium effort, which is how much it thinks before it
+acts: change the `effort:` line in `plugin/agents/<agent>.md` to `low`, `high`, `xhigh`
+or `max`.
 
 | Where | Model | Why |
 |-------|-------|-----|
@@ -244,6 +275,11 @@ one that is long, spans lines or holds a credential, and approves the rest so
 that a job does not stop to ask.
 
 ### Standards
+
+The app's tests come in tiers. `task verify` runs the unit tests, the API tests (Bruno)
+and the browser tests (Playwright), so every job does. Load tests (k6, `task perf`) are
+run by a person: a speed target goes under "Quality needs" in the spec, never in its
+acceptance criteria.
 
 The app's own `task verify` checks its standards: layering, function size, 80% test
 coverage and logging, in every app made from the current template. The factory adds:
@@ -289,7 +325,7 @@ Optional, in the app's `factory.json`:
   "max_gate_failures": 5,
   "max_review_rounds": 3,
   "check_timeout_minutes": 30,
-  "approve_plan": "when_it_matters"
+  "approve_plan": true
 }
 ```
 

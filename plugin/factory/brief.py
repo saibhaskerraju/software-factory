@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from factory import lessons, record
+from factory import lessons, record, screens
+
+# Where the template's `task e2e` leaves a picture of each passing test's last screen.
+SCREENSHOTS = Path("frontend/test-results/screens")
 
 
 def _posix(path: Path | str) -> str:
@@ -54,6 +57,7 @@ def _task(job: dict) -> str:
 def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     """Findings to fix, gate flags, a person's answers and lessons, when there are any."""
     lines: list[str] = []
+    lines += _pictures(root, job, agent)
     if job["fix_inputs"] and job["stage"] in ("fix", "fix-tests"):
         findings = [f"- {_posix(p)}" for p in job["fix_inputs"]]
         lines += ["", "## Fix these findings", *findings]
@@ -78,6 +82,35 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     if found:
         lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
     return lines
+
+
+def _pictures(root: Path, job: dict, agent: str) -> list[str]:
+    """How the screens should look and do look, for the agents that plan, build or judge them."""
+    sees_target = agent in ("planner", "ui-reviewer") or job["stage"] in ("build:web", "fix")
+    if "web" not in job["layers"] or not sees_target:
+        return []
+    lines: list[str] = []
+    if wanted := _listed(root, screens.pictures((root / job["spec"]).parent)):
+        lines += [
+            "",
+            "## Reference images",
+            "How a person wants these screens to look. The spec's 'Screens' section says what "
+            "each one is for and their order. Open each one. Match the layout and "
+            "style, not the exact pixels or sample text; where one contradicts the spec, the "
+            "spec wins.",
+            *wanted,
+        ]
+    if job["stage"] in ("review", "fix"):
+        taken = _listed(root, screens.images(root / SCREENSHOTS)) or [
+            "- none: this app's `task e2e` takes none"
+        ]
+        lines += ["", "## Screenshots from the last gate", *taken]
+    return lines
+
+
+def _listed(root: Path, files: list[Path]) -> list[str]:
+    """Files of the app as list items."""
+    return [f"- {_posix(path.relative_to(root))}" for path in files]
 
 
 def _since_last_review(root: Path, job: dict, reviewer: str) -> list[str]:

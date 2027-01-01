@@ -9,7 +9,7 @@ person's edit.
 import re
 from pathlib import Path
 
-from factory import config, git
+from factory import config, git, screens
 from factory import spec as spec_mod
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -67,6 +67,8 @@ def save(root: Path, draft: Path, slug: str) -> dict:
         _check_layers(root, found)
         if found.type == "feature":
             spec_mod.check_quality_needs(target)
+            if "web" in found.layers:
+                screens.check_source(target)
     except spec_mod.SpecError:
         target.unlink()
         target.parent.rmdir()

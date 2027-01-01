@@ -70,7 +70,7 @@ def test_spec_save_files_a_draft(tmp_path: Path) -> None:
             check=True,
         ).stdout
     )["path"]
-    Path(draft).write_text(spec_text().replace("status: approved\n", ""))
+    Path(draft).write_text(spec_text().replace("status: approved\n", "screens: none\n"))
     code, saved = run(tmp_path, "spec-save", "--slug", "todo-list")
     assert code == 0 and saved["path"] == "inbox/todo/0001-todo-list/spec.md"
     code, checked = run(tmp_path, "check-spec", "--draft", saved["path"])

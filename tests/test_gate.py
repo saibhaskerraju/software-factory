@@ -161,3 +161,8 @@ def test_a_hung_check_is_killed_with_its_children(tmp_path: Path) -> None:
     result = gate.run_check(tmp_path, "sleep 30 & sleep 30", tmp_path / "check.log", timeout=1)
     assert time.monotonic() - started < 15
     assert not result.passed and "killed after 1 seconds" in result.excerpt
+
+
+def test_names_the_tasks_a_check_ran() -> None:
+    log = "task: [_docker] docker info\ntask: [test] x\n3 passed\ntask: [e2e] y\ntask: [test] z\n"
+    assert gate.steps(log) == ["test", "e2e"]

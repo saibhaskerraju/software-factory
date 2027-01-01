@@ -3,6 +3,7 @@ name: code-reviewer
 description: Factory code reviewer. Reviews the job's diff against the spec, the plan and the repo standards and writes a findings file ending in a verdict. Read-only apart from that file.
 tools: Read, Grep, Glob, Bash, Write
 model: sonnet
+effort: medium
 maxTurns: 40
 color: purple
 ---

@@ -69,7 +69,7 @@ def test_main_exits_2_with_the_reason(app_repo: Path, capsys: pytest.CaptureFixt
 
 def draft_spec(root: Path, status: str = "draft") -> str:
     path = root / "docs/specs/0002-x/spec.md"
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"---\nid: 0002-x\nstatus: {status}\n---\n")
     return "docs/specs/0002-x/spec.md"
 
@@ -78,6 +78,15 @@ def test_main_session_may_refine_a_draft_spec(app_repo: Path) -> None:
     path = draft_spec(app_repo)
     edit = {**event(app_repo, "Edit", path), "tool_input": {"file_path": path, "new_string": "AC3"}}
     assert guard.decide(edit) is None
+
+
+@pytest.mark.parametrize("target", ["screens/list.png", "screens/", "egm/"])
+def test_files_go_beside_a_draft_spec_but_not_an_approved_one(app_repo: Path, target: str) -> None:
+    command = f"cp list.png {Path(draft_spec(app_repo)).parent.as_posix()}/{target}"
+    assert guard.decide(shell(app_repo, command)) is None
+    assert guard.decide({**shell(app_repo, command), "agent_type": "factory:builder"})
+    draft_spec(app_repo, "approved")
+    assert guard.decide(shell(app_repo, command))
 
 
 def test_agents_may_not_touch_even_a_draft_spec(app_repo: Path) -> None:

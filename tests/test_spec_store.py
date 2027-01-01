@@ -10,7 +10,7 @@ from factory import spec, spec_store
 
 DRAFT = "\n".join(
     line for line in spec_text().splitlines() if not line.startswith(("id:", "status:"))
-)
+).replace("app: todo", "app: todo\nscreens: none")
 
 
 def write_draft(root: Path, text: str = DRAFT) -> None:
@@ -96,3 +96,18 @@ def test_a_feature_must_answer_every_quality_need(app_repo: Path) -> None:
     with pytest.raises(spec.SpecError, match="Privacy, Logging"):
         spec_store.save(app_repo, spec_store.draft_path(app_repo), "x")
     assert not (app_repo / "docs/specs/0002-x").exists()
+
+
+def test_a_feature_with_screens_says_where_the_designs_are(tmp_path: Path) -> None:
+    write_draft(tmp_path, DRAFT.replace("screens: none\n", ""))
+    with pytest.raises(spec.SpecError, match="whether they have designs"):
+        spec_store.save(tmp_path, spec_store.draft_path(tmp_path), "todo-list")
+
+
+def test_a_feature_without_screens_need_not(tmp_path: Path) -> None:
+    text = DRAFT.replace("screens: none\n", "").replace("[db, api, web]", "[db, api]")
+    write_draft(tmp_path, text)
+    assert spec_store.save(tmp_path, spec_store.draft_path(tmp_path), "x")["layers"] == [
+        "db",
+        "api",
+    ]
