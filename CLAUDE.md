@@ -29,6 +29,11 @@ in other repositories; it never builds an app here. See `README.md` for the flow
 - `tests/test_<module>.py`, run with `python3 -m pytest -q`; must be green.
 - Job, gate and CLI tests drive real temporary git repos (see `tests/conftest.py`).
 
+## Pull requests
+Follow `.github/pull_request_template.md`. Then add a `## Tests` section: each check you ran
+(`pytest`, `ruff`, `ty`, `claude plugin validate`) and its real result, and "not run" for the
+rest. Never ask the user to fill it in.
+
 ## Changing agents and skills
 - Agents live in `plugin/agents/`, skills in `plugin/skills/<name>/SKILL.md`.
 - Run `claude plugin validate .` and `claude plugin validate plugin` after changing

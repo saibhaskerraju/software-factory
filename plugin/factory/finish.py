@@ -5,6 +5,7 @@ from pathlib import Path
 
 from factory import checks, git, record, runs
 from factory import job as job_mod
+from factory import spec as spec_mod
 
 
 def run(root: Path, job_id: str) -> dict:
@@ -82,23 +83,32 @@ def needs_retro(job: dict) -> bool:
 
 
 def pr_body(root: Path, job: dict) -> str:
-    """Markdown for the pull request: links, coverage, gate, reviews, what needs a person."""
+    """Markdown for the pull request, in the order of the app's pull request template."""
     lines = [
-        f"## {job['id']}: {job['title']}",
+        "## Why",
+        _goal(root, job),
+        "",
+        "## What changed",
+        *_commits(root, job),
         "",
         f"- Spec: `{job['spec']}`",
         f"- Plan: {_plan(job)}",
         f"- Layers: {', '.join(job['layers'])}",
-        f"- Gate: passed after {job['gate_failures']} failed run(s)",
-        f"- Review rounds: {job['review_round']}",
+        "",
+        "## Tests",
+        *_tests(job),
+        "",
+        f"The gate passed after {job['gate_failures']} failed run(s).",
         "",
         "### Acceptance criteria",
         *_coverage(root, job),
         "",
-        "### Reviews",
+        "## Reviews",
+        f"Rounds: {job['review_round']}",
+        "",
         *_verdicts(job),
     ]
-    lines += ["", "### Needs a person before merge"]
+    lines += ["", "## Needs a person before merge"]
     decisions = [f"decision to confirm: `{p}`" for p in checks.decision_records(root, job)]
     lines += [f"- {item}" for item in [*decisions, *job["flags"]]] or [
         "- Nothing flagged by the gate."
@@ -106,12 +116,42 @@ def pr_body(root: Path, job: dict) -> str:
     if job["notes"]:
         lines += [
             "",
-            "### Decisions made by a person during the job",
+            "## Decisions made by a person during the job",
             *[f"- ({record.note_stage(n)}) {record.note_text(n)}" for n in job["notes"]],
         ]
-    lines += ["", "### Run", *runs.markdown(runs.build(root, {**job, "status": "done"}))]
+    lines += ["", "## Run", *runs.markdown(runs.build(root, {**job, "status": "done"}))]
     lines += ["", f"Files changed: {len(git.changed_files(root, job['base']))}"]
     return "\n".join(lines) + "\n"
+
+
+def _goal(root: Path, job: dict) -> str:
+    """The spec's own words for why this exists."""
+    _, body = spec_mod.parse_front_matter((root / job["spec"]).read_text(encoding="utf-8"))
+    return spec_mod.COMMENT.sub("", spec_mod.sections(body).get("Goal", "")).strip()
+
+
+def _commits(root: Path, job: dict) -> list[str]:
+    """What the job committed, oldest first, without the factory's own bookkeeping."""
+    log = git.run(root, "log", "--reverse", "--format=- %s (%h)", f"{job['base']}..HEAD")
+    return [line for line in log.splitlines() if not line.startswith("- chore(factory):")]
+
+
+def _tests(job: dict) -> list[str]:
+    """What the last gate ran, from its own record: nobody types these results."""
+    tested = job.get("tested")
+    if tested is None:
+        return ["The gate left no record of its checks; see the checks on this pull request."]
+    rows = [
+        f"| `{check['command']}` | {', '.join(check['steps']) or '-'} | passed |"
+        for check in tested["checks"]
+    ]
+    return [
+        f"Run by the gate on commit {tested['commit'][:12]}:",
+        "",
+        "| Check | Steps it ran | Result |",
+        "| --- | --- | --- |",
+        *rows,
+    ]
 
 
 def _plan(job: dict) -> str:

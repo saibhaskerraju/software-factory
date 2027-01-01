@@ -41,6 +41,7 @@ In `plugin/factory/`:
 | `usage` | what an agent run used |
 | `version` | the factory's version and build |
 | `spec` | reads and checks a spec |
+| `screens` | where a spec's screen designs are, and the pictures themselves |
 | `spec_store` | files spec drafts |
 | `new` | creates an app from the template |
 | `config` | the app's settings in `factory.json` |

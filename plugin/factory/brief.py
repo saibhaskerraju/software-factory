@@ -2,9 +2,8 @@
 
 from pathlib import Path
 
-from factory import lessons, record
+from factory import lessons, record, screens
 
-IMAGES = (".png", ".jpg", ".jpeg", ".webp")
 # Where the template's `task e2e` leaves a picture of each passing test's last screen.
 SCREENSHOTS = Path("frontend/test-results/screens")
 
@@ -91,25 +90,27 @@ def _pictures(root: Path, job: dict, agent: str) -> list[str]:
     if "web" not in job["layers"] or not sees_target:
         return []
     lines: list[str] = []
-    if wanted := _images(root, Path(job["spec"]).parent / "screens"):
+    if wanted := _listed(root, screens.pictures((root / job["spec"]).parent)):
         lines += [
             "",
             "## Reference images",
-            "How a person wants these screens to look. Open each one. Match the layout and "
+            "How a person wants these screens to look. The spec's 'Screens' section says what "
+            "each one is for and their order. Open each one. Match the layout and "
             "style, not the exact pixels or sample text; where one contradicts the spec, the "
             "spec wins.",
             *wanted,
         ]
     if job["stage"] in ("review", "fix"):
-        taken = _images(root, SCREENSHOTS) or ["- none: this app's `task e2e` takes none"]
+        taken = _listed(root, screens.images(root / SCREENSHOTS)) or [
+            "- none: this app's `task e2e` takes none"
+        ]
         lines += ["", "## Screenshots from the last gate", *taken]
     return lines
 
 
-def _images(root: Path, folder: Path) -> list[str]:
-    """The images in a folder of the app, as list items."""
-    found = (p for p in (root / folder).glob("*") if p.suffix.lower() in IMAGES)
-    return [f"- {_posix(p.relative_to(root))}" for p in sorted(found)]
+def _listed(root: Path, files: list[Path]) -> list[str]:
+    """Files of the app as list items."""
+    return [f"- {_posix(path.relative_to(root))}" for path in files]
 
 
 def _since_last_review(root: Path, job: dict, reviewer: str) -> list[str]:

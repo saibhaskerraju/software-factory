@@ -133,6 +133,8 @@ def test_full_run_to_done(app_repo: Path) -> None:
     assert result["job"]["status"] == "done" and result["retro"] is False
     body = Path(result["pr_body"]).read_text()
     assert "| AC1 | `backend/tests/test_todos.py` |" in body
+    assert "## Why\nKeep a list of todos." in body and "chore(factory)" not in body
+    assert "| `true` | - | passed |" in body
     manifest = json.loads((app_repo / "factory.json").read_text())
     assert manifest["specs"][0]["id"] == "0001-todo-list"
     assert git(app_repo, "status", "--porcelain") == ""

@@ -5,6 +5,7 @@ app: my-app
 type: feature
 status: draft
 layers: [db, api, web]
+screens: none
 template: saibhaskerraju/fullstack
 ---
 
@@ -21,6 +22,8 @@ How to fill this in
     [db, api, web]  full stack
   web + db without api is not allowed: the browser reaches data through the API.
   For an existing app the layers must be ones the app already has.
+- screens (web): where the designs are. none, local (pictures in screens/ next to
+  this file) or figma (frame links). The factory refuses a picture that is missing.
 - type: feature, or fix for a small change to an existing app. A fix has no plan
   stage, and needs only Goal, Acceptance criteria and Out of scope below. If it
   turns out to change the database, the public API or dependencies, the job stops
@@ -59,8 +62,19 @@ response fields, error cases with status codes. Lists are paginated.
 
 ## Screens
 
-(web) Each screen: route, what it shows, actions, loading/empty/error states,
-and validation messages.
+(web) The screens in the order a person meets them.
+
+Flow: 1 -> 2
+
+### 1. Book list
+
+- Picture: screens/01-book-list.png (only if there is one)
+- Figma: https://www.figma.com/design/... (only if there is one)
+- Route: /books
+- Purpose: find a book and see if it is available
+- Shows: title, author, status (from GET /api/v1/books)
+- Actions: "Add book" opens 2
+- States: loading, empty ("No books yet"), error; and validation messages
 
 ## Quality needs
 

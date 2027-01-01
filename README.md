@@ -52,7 +52,7 @@ see [Small fixes](#small-fixes).
    the spec in the factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
    app), and moves the EGM files into an `egm/` folder beside it. For an app with
-   screens it also asks for [reference images](#how-the-screens-look), which you may skip.
+   screens it also asks whether you have [designs for them](#how-the-screens-look).
    Optionally run `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
 5. **Approve it yourself**: read it, make sure "Open questions" is empty, set
    `status: approved` and commit. Claude is blocked from writing that line, and
@@ -84,13 +84,31 @@ dependencies, the job always stops and asks you, whatever `approve_plan` says.
 
 ### How the screens look
 
-`task e2e` saves a picture of each passing test's last screen, and `ui-reviewer` opens
-them to find broken layouts. If you have a picture of how a screen should look (a sketch,
-a mockup, a screenshot of a similar app), the planner, the builder and the reviewer use it too.
+`/factory:spec` asks "Do you have designs for the screens?". Give the screens in the order
+a person meets them, and say what each one is for:
 
-This is optional. `/factory:spec` asks once. To add one later, put it in the spec's
-folder as `screens/<screen>.png` (jpg and webp also work) and commit it before you start
-the job. Agents match its layout and style, not its exact pixels.
+| Answer | What you type next |
+|---|---|
+| **No** | nothing: Claude describes the screens from the design doc |
+| **Image files** | `Folder: C:\designs\library`, then `1. list.png: find a book and see if it is available`, one line per screen |
+| **Figma** | `1. <frame link>: find a book and see if it is available`, one line per screen |
+
+Claude writes this into the spec's "Screens" section: order, purpose, data, actions and
+states. Check it there before you approve. You never point at the designs again.
+
+- **Image files** give the closest match: they are copied to `screens/` next to the spec, and
+  the planner, the builder and `ui-reviewer` open them. Agents match layout and style, not
+  exact pixels. In a cloud session, commit the files first: it cannot see your computer.
+- **Figma** is read once, while the spec is written. Connect it first with
+  `claude plugin install figma@claude-plugins-official`, then sign in under `/mcp`. To copy a
+  link, right-click the frame and choose "Copy link to selection". Figma limits how often a free
+  seat may read. Agents in a job see only what the spec says, so when the look matters, export
+  the frames as PNG, about 1280 pixels wide, and answer "Image files".
+- To add a picture later, put it in the spec's `screens/` folder and commit it before the job starts.
+- In a public repo these pictures are public too. Use `--private` for a client's designs.
+
+With or without designs, `task e2e` saves a picture of each passing test's last screen, and
+`ui-reviewer` opens them to find broken layouts.
 
 ### When a job stops for your approval
 
