@@ -11,7 +11,6 @@
 <rect x="190.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
 <text x="254.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">tests</text>
 <text x="254.0" y="400.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">test-writer · sonnet</text>
-<polyline points="169.0,383.0 188.0,383.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
 <rect x="340.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
 <rect x="340.0" y="350.0" width="128.0" height="6" rx="3" fill="#6366f1"/>
 <text x="404.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">build:db</text>
@@ -74,6 +73,7 @@
 <text x="731.0" y="248.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">→ spec.md · status: draft</text>
 <text x="737.0" y="205.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/factory:spec</text>
 <text x="737.0" y="222.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">&lt;design doc&gt;</text>
+<text x="719.0" y="282.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#d97706" font-weight="700">asks: designs for the screens?</text>
 <polyline points="690.0,205.0 717.0,205.0" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#head)"/>
 <rect x="945.3" y="150" width="196.3" height="110" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <rect x="945.3" y="150" width="196.3" height="6" rx="3" fill="#f59e0b"/>
@@ -101,6 +101,17 @@
 <text x="212.0" y="301.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ffffff" mono="1">/factory:run docs/specs/&lt;id&gt;/spec.md</text>
 <polyline points="254.0,311.0 254.0,348.0" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#head)"/>
 <text x="264.0" y="330.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#475569">small fix: no plan</text>
+<rect x="40.0" y="480" width="278.0" height="110" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<rect x="40.0" y="480" width="278.0" height="6" rx="3" fill="#f59e0b"/>
+<text x="52.0" y="508.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a" font-weight="700">you approve the plan</text>
+<rect x="50.0" y="518" width="258.0" height="44" rx="6" fill="#1e293b"/>
+<text x="52.0" y="578.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569">not right? /factory:revise &lt;id&gt; &lt;changes&gt;</text>
+<text x="58.0" y="535.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/factory:resume &lt;id&gt; ok</text>
+<text x="58.0" y="552.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#ffffff" mono="1">/factory:run &lt;id&gt;</text>
+<polyline points="104.0,416.0 104.0,478.0" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#person)"/>
+<text x="112.0" y="452.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#d97706">job stops</text>
+<polyline points="254.0,480.0 254.0,418.0" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#ok)"/>
+<text x="262.0" y="452.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#0f766e">approved</text>
 <rect x="1240.0" y="350.0" width="128.0" height="66" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <rect x="1240.0" y="350.0" width="128.0" height="6" rx="3" fill="#f59e0b"/>
 <text x="1304.0" y="380.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" font-weight="700" text-anchor="middle">pull request</text>
@@ -134,16 +145,17 @@
 <text x="778.0" y="593.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#0f766e">back through the gate</text>
 <polyline points="1354.0,416.0 1354.0,638.0 554.0,638.0 554.0,608.0" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#person)"/>
 <text x="790.0" y="631.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#d97706">comments or a failed check: /factory:run &lt;id&gt; again</text>
-<rect x="40" y="660" width="1328" height="188" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
-<rect x="40" y="660" width="8" height="188" rx="4" fill="#f59e0b"/>
+<rect x="40" y="660" width="1328" height="210" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+<rect x="40" y="660" width="8" height="210" rx="4" fill="#f59e0b"/>
 <text x="64.0" y="690.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" font-weight="700">Blocked: the job waits for you</text>
 <text x="340.0" y="690.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#475569" mono="1">/factory:resume &lt;id&gt; &lt;answer&gt;, then /factory:run &lt;id&gt;</text>
 <text x="64.0" y="718.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• an agent replies BLOCKED, or factoryctl refuses its work twice</text>
 <text x="64.0" y="740.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the gate fails the same way twice in a row, or 5 times</text>
 <text x="64.0" y="762.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• reviews still fail after 3 rounds</text>
-<text x="64.0" y="784.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the plan changes the database, the public API or dependencies, or the code does unannounced</text>
-<text x="64.0" y="806.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the spec changes after approval: /factory:resume restarts the job at its first stage</text>
-<text x="64.0" y="828.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• any time: /factory:status lists the jobs here and what each one waits for</text>
+<text x="64.0" y="784.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• a feature&#x27;s plan is ready: approve it, or send it back with /factory:revise &lt;id&gt; &lt;changes&gt;</text>
+<text x="64.0" y="806.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the code changes the database, the public API or dependencies unannounced</text>
+<text x="64.0" y="828.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• the spec changes after approval: /factory:resume restarts the job at its first stage</text>
+<text x="64.0" y="850.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#0f172a">• any time: /factory:status lists the jobs here and what each one waits for</text>
 <text x="40.0" y="52.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" fill="#0f172a" font-weight="800">From idea to pull request</text>
 <text x="40.0" y="80.0" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#475569">You type steps 1-7. In step 7 factoryctl decides every move; an agent&#x27;s stage moves on only after factoryctl complete accepts its work.</text>
 <rect x="1108" y="29" width="14" height="14" rx="3" fill="#6366f1"/>

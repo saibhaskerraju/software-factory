@@ -31,12 +31,23 @@ Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
 `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`,
 `/factory:board`. Install the `egm` plugin as well.
 
+To get a newer version later, run these two, then start a new session:
+
+```bash
+claude plugin marketplace update software-factory
+claude plugin update factory@software-factory
+```
+
 ## Use
 
 The picture shows every command you type, in order, and what the job does after
 step 7.
 
-![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan (a small fix starts at tests), then tests, build:db, build:api, build:web, gate, review and finish, after which factoryctl publish pushes the branch and opens the pull request; 8, you review and merge it. Comments or a failed check on it: /factory:run <id> again takes the job back through the fix stages. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, when the plan changes the database, the public API or dependencies or the code does so unannounced, or when the spec changes after approval; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
+![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> asks whether you have designs for the screens and writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan (a small fix starts at tests); the job stops for you to approve the plan; then tests, build:db, build:api, build:web, gate, review and finish, after which factoryctl publish pushes the branch and opens the pull request; 8, you review and merge it. Comments or a failed check on it: /factory:run <id> again takes the job back through the fix stages. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, when a feature's plan is ready for approval, when the code changes the database, the public API or dependencies unannounced, or when the spec changes after approval; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
+
+**You type steps 1–7 yourself.** Nothing starts them for you, and `/factory:spec` asks its
+questions before the job. After step 7 the job runs by itself: it stops once for you to
+approve a feature's plan, and again only if it needs you.
 
 Run steps 1–5 in one Claude Code session: in this repo for a new app, or in the
 app's repo for a new feature of an existing app. For a small fix, skip steps 1–3:
@@ -47,7 +58,7 @@ see [Small fixes](#small-fixes).
 2. **Write the design**: `/egm:egm-draft` writes the design doc, section by section.
 3. **Review it**: `/egm:egm-review <design doc>`, then `/egm:egm-resolve`. Repeat
    until no blocking findings are left.
-4. **Make the factory spec**: `/factory:spec <design doc>`. It asks only for
+4. **Make the factory spec**: run `/factory:spec <design doc>`. It asks only for
    what the design does not state (app name, layers, type, quality needs), writes
    the spec in the factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
@@ -66,7 +77,9 @@ see [Small fixes](#small-fixes).
 7. **Build**: in a Claude Code session in the app repo, run
    `/factory:run docs/specs/<id>/spec.md`. It ends by pushing the branch and
    opening the pull request (`factoryctl publish`). Watch, or leave it.
-   When it stops for you, it says why and where to look. Answer on the
+   A feature first stops with its plan: read `docs/plans/<id>.md` and
+   [approve it or send it back](#when-a-job-stops-for-your-approval). A small fix has no plan.
+   Whenever it stops for you, it says why and where to look. Answer on the
    [live board](#live-board), and the run carries on by itself; or answer with
    `/factory:resume <id> <answer>`, then `/factory:run <id>`. `/factory:status`
    lists the jobs and what each one waits for.
