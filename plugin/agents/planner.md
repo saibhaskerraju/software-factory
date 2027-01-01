@@ -22,11 +22,23 @@ Write the plan to the plan path with exactly these sections:
 Three to ten lines: how the existing template code is extended. Name files.
 
 ## Criteria to tests
-| Criterion | Test file | Test name | Layer |
+| Criterion | Test file | Test name | Tier | Layer |
 Every AC from the spec, at least one row each, placed as the layers' `CLAUDE.md`
-"Tests" sections say: db tests in backend/tests/db, API tests in backend/tests,
-UI tests next to the component (*.test.tsx), and with a web layer one Playwright
-test per AC in frontend/e2e.
+"Tests" sections say. Three tiers, in the order of authority ADR-008 sets
+(unit < integration < end-to-end); give each AC a row in every tier its layers
+reach:
+- unit: db tests in backend/tests/db, API tests in backend/tests, UI tests next
+  to the component (*.test.tsx). Only what a running stack cannot show.
+- integration: with an api layer, one Bruno request per AC with an API surface,
+  in bruno/<app>/<resource>/, its `info.name` starting with the AC id.
+- end-to-end: with a web layer, one Playwright test per AC in frontend/e2e,
+  plus the resource's create-read-update-delete journey.
+
+A fourth tier, performance (k6 in perf/, ADR-009), is not per AC and is outside
+`task verify`. Give it a row only for an AC that states a performance
+requirement - a latency, a throughput or an error-rate target. Name the figure
+the AC gives in the row; a scenario with no target produces a number nobody can
+act on. Most jobs add no row here.
 
 ## Tasks
 ### db
