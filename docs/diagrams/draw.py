@@ -28,6 +28,7 @@ SUB_CHARS = 22  # what fits under a stage card's title
 STEP_Y, STEP_H, STEP_GAP = 150, 110, 30
 LANE = ROW - 52
 CHIP = "#1e293b"
+SPEC_STEP = 3  # the place of "4 · make the spec" in BEFORE
 # Steps before a job: (title, command lines, what it leaves, colour). EGM is a
 # separate plugin, so its commands are written here; the factory's come from its skills.
 BEFORE = [
@@ -101,9 +102,28 @@ def main_row(stages: list[str]) -> tuple[list[str], dict[str, float]]:
         x = LEFT + i * (BOX_W + GAP)
         xs[stage] = x
         body += stage_box(x, ROW, stage, who(stage), faces_for(stage))
-        if i:
+        if i and stages[i - 1] != "plan":  # a person stands between the plan and the tests
             body.append(arrow([(x - GAP + 1, ROW + BOX_H / 2), (x - 2, ROW + BOX_H / 2)]))
     return body, xs
+
+
+def plan_approval(xs: dict[str, float]) -> list[str]:
+    """A feature's plan waits for a person before any test is written."""
+    y, bottom = ROW + 130, ROW + BOX_H
+    plan_c, tests_c = xs["plan"] + BOX_W / 2, xs["tests"] + BOX_W / 2
+    card = (
+        "you approve the plan",
+        ["/factory:resume <id> ok", "/factory:run <id>"],
+        "not right? /factory:revise <id> <changes>",
+        PERSON,
+    )
+    return [
+        *step_card(xs["plan"], xs["tests"] + BOX_W - xs["plan"], card, y),
+        arrow([(plan_c, bottom), (plan_c, y - 2)], PERSON[2], "person"),
+        text(plan_c + 8, bottom + 36, "job stops", 12, fill=PERSON[2]),
+        arrow([(tests_c, y), (tests_c, bottom + 2)], OK, "ok"),
+        text(tests_c + 8, bottom + 36, "approved", 12, fill=OK),
+    ]
 
 
 def chip(x: float, y: float, words: str, size: float = 12) -> list[str]:
@@ -116,10 +136,9 @@ def chip(x: float, y: float, words: str, size: float = 12) -> list[str]:
     ]
 
 
-def step_card(x: float, w: float, step: tuple) -> list[str]:
-    """One step before a job: what it is, the command to type, what it leaves."""
+def step_card(x: float, w: float, step: tuple, y: float = STEP_Y) -> list[str]:
+    """A step a person types: what it is, the command, what it leaves."""
     title, lines, note, faces = step
-    y = STEP_Y
     body = [
         f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{STEP_H}" rx="10"'
         f' fill="#ffffff" stroke="{faces[2]}" stroke-width="1.6"/>',
@@ -159,6 +178,9 @@ def before_job(width: float) -> tuple[list[str], list[float]]:
         x = LEFT + i * (w + STEP_GAP)
         centres.append(x + w / 2)
         body += step_card(x, w, step)
+        if i == SPEC_STEP:
+            words = "asks: designs for the screens?"
+            body.append(text(x, STEP_Y + STEP_H + 22, words, 13, fill=PERSON[2], font_weight="700"))
         if i:
             y = STEP_Y + STEP_H / 2
             body.append(arrow([(x - STEP_GAP + 1, y), (x - 2, y)]))
@@ -273,8 +295,9 @@ def person_box(width: float) -> list[str]:
         "an agent replies BLOCKED, or factoryctl refuses its work twice",
         f"the gate fails the same way twice in a row, or {app.max_gate_failures} times",
         f"reviews still fail after {app.max_review_rounds} rounds",
-        "the plan changes the database, the public API or dependencies, "
-        "or the code does unannounced",
+        "a feature's plan is ready: approve it, "
+        "or send it back with /factory:revise <id> <changes>",
+        "the code changes the database, the public API or dependencies unannounced",
         "the spec changes after approval: /factory:resume restarts the job at its first stage",
         "any time: /factory:status lists the jobs here and what each one waits for",
     ]
@@ -306,7 +329,7 @@ def job_flow() -> str:
     width = xs["finish"] + 2 * (BOX_W + GAP) + LEFT - GAP
     steps, centres = before_job(width)
     body += steps + into_job(centres, xs["plan"], xs["tests"])
-    body += ends(xs) + fix_loop(xs) + follow_up(xs) + person_box(width)
+    body += plan_approval(xs) + ends(xs) + fix_loop(xs) + follow_up(xs) + person_box(width)
     body += [
         text(LEFT, 52, "From idea to pull request", 26, fill=INK, font_weight="800"),
         text(

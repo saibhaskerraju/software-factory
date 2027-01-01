@@ -38,5 +38,7 @@ rest. Never ask the user to fill it in.
 - Agents live in `plugin/agents/`, skills in `plugin/skills/<name>/SKILL.md`.
 - Run `claude plugin validate .` and `claude plugin validate plugin` after changing
   manifests, agents or skills.
+- Raise `version` in `plugin/.claude-plugin/plugin.json` and `pyproject.toml` with every
+  change under `plugin/`: `claude plugin update` skips a version it already has.
 - A rule an agent breaks repeatedly belongs in the gate or the guard, not in a
   longer prompt.
