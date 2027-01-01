@@ -150,7 +150,7 @@ def activity_target(event: dict, root: Path) -> str:
 
 
 def record_activity(event: dict, denied: str | None) -> None:
-    """Append this tool call to the running job's activity log, for the live board.
+    """Append this tool call to the running job's activity log, to look into a run later.
 
     Never fails the hook: a lost line is better than a blocked agent.
     """

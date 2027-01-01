@@ -1,66 +1,65 @@
 :root {
-  --ink: #0f172a; --muted: #475569; --paper: #f8f9fc; --line: #d8dbe8;
-  --agent: #4f46e5; --code: #0f766e; --person: #d97706; --fail: #dc2626; --ok: #16a34a;
-  font-family: ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  color: var(--ink); background: var(--paper);
+  --ink: #121517;
+  --soft: #3e464b;
+  --panel: #ffffffeb;
+  --agent: #1766a8;
+  --code: #4b5760;
+  --you: #b93a05;
+  --bad: #b80a22;
+  color-scheme: light;
 }
-body { margin: 0; }
-header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-h1 { font-size: 20px; margin: 0; }
-h1 span { color: var(--muted); font-weight: 400; }
-h2 { font-size: 16px; margin: 0 0 8px; }
-h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.link { font-size: 13px; color: var(--muted); }
-.link.live::before { content: "●"; color: var(--ok); margin-right: 6px; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: calc(100vh - 50px); }
-#floor { overflow: auto; }
-#floor svg { width: 100%; height: auto; display: block; }
-aside { border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; background: #fff; }
-ul, ol { list-style: none; margin: 0; padding: 0; }
-#jobs li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
-#jobs li[aria-selected="true"] { border-color: var(--agent); box-shadow: 0 0 0 2px #c7d2fe; }
-#jobs .meta { font-size: 12px; color: var(--muted); }
-.pill { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 6px; color: #fff; background: var(--agent); }
-.pill.blocked { background: var(--person); }
-.pill.done { background: var(--code); }
-.pill.abandoned { background: var(--muted); }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chips li { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
-.ask { border: 1px solid var(--person); background: #fffbeb; border-radius: 8px; padding: 10px; margin-top: 10px; }
-label { display: block; font-size: 12px; font-weight: 700; margin: 8px 0 4px; }
-textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
-.buttons { display: flex; gap: 8px; margin-top: 6px; }
-button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--agent); background: var(--agent); color: #fff; cursor: pointer; }
-button.danger { background: #fff; color: var(--fail); border-color: var(--fail); }
-button:focus-visible, #jobs li:focus-visible, textarea:focus-visible { outline: 2px solid var(--agent); outline-offset: 2px; }
-.feed li { font-size: 12px; padding: 3px 0; border-bottom: 1px dashed #eef0f7; overflow-wrap: anywhere; }
-.feed time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
-.feed .denied { color: var(--fail); }
-pre { font-size: 11px; background: #0f172a; color: #e2e8f0; padding: 8px; border-radius: 6px; max-height: 260px; overflow: auto; white-space: pre-wrap; }
-#said { font-size: 13px; color: var(--code); min-height: 1em; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; overflow: hidden; color: var(--ink); background: linear-gradient(#cfdde6, #eef1f1); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+#hall { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; touch-action: none; cursor: grab; outline-offset: -4px; }
+#hall.on { opacity: 1; }
+#hall:active { cursor: grabbing; }
+:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; color: inherit; background: #fff; cursor: pointer; }
+.agent { --who: var(--agent); }
+.code { --who: var(--code); }
+.you { --who: var(--you); }
 
-/* On the floor */
-.crate { transition: transform .55s ease-in-out; }
-.crate text { font: 700 11px ui-sans-serif, sans-serif; fill: var(--ink); }
-.crate .ring { fill: none; stroke-width: 3; }
-.crate.selected .ring { stroke: var(--agent); }
-.crate.blocked .ring { stroke: var(--person); animation: pulse 1.2s infinite; }
-.crate.abandoned { opacity: .35; }
-.halo { fill: #6366f1; opacity: .18; animation: breathe 2s infinite; }
-.beacon { fill: var(--person); animation: pulse 1s infinite; }
-.lamp-blink { fill: #facc15; animation: pulse .7s infinite; }
-.lamp-fail { fill: var(--fail); }
-.lamp-pass { fill: var(--ok); }
-.bubble rect { fill: #fff; stroke: var(--agent); stroke-width: 1.4; }
-.bubble.denied rect { stroke: var(--fail); }
-.bubble text { font: 12px ui-monospace, Menlo, Consolas, monospace; fill: var(--ink); }
-@keyframes pulse { 50% { opacity: .25; } }
-@keyframes breathe { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) {
-  .crate { transition: none; }
-  .halo, .beacon, .lamp-blink, .crate.blocked .ring { animation: none; }
-}
-@media (max-width: 900px) {
-  main { grid-template-columns: 1fr; height: auto; }
-  aside { border-left: 0; border-top: 1px solid var(--line); }
+/* Names over the stations */
+#labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#labels div { position: absolute; left: 0; top: 0; }
+#labels span { position: absolute; bottom: 0; transform: translateX(-50%); padding: 4px 9px; border-radius: 6px; border-bottom: 3px solid var(--who); background: var(--panel); font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+#labels .now span { color: #fff; background: var(--ink); }
+
+/* The job, its question and its steps */
+main { position: fixed; inset: 0; padding: 28px 32px 18px; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+header, #ask, footer > * { pointer-events: auto; }
+header, #ask { max-height: calc(100vh - 180px); overflow: auto; padding: 16px 18px; border-radius: 12px; background: var(--panel); }
+header { width: 400px; max-width: 100%; }
+h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+header p { margin: 8px 0 0; }
+#now { color: var(--soft); }
+#failures { color: var(--bad); font-weight: 600; }
+#ask { width: 400px; max-width: 100%; border-top: 5px solid var(--you); background: #fff; box-shadow: 0 10px 40px #0003; }
+h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+#reason { margin: 8px 0 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+label { display: block; font-size: 14px; color: var(--soft); }
+textarea { width: 100%; margin: 4px 0 10px; padding: 8px 10px; border: 1px solid #7b868d; border-radius: 8px; font: inherit; resize: vertical; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons button { box-shadow: inset 0 0 0 1.5px #0003; }
+.buttons #resume { color: #fff; background: var(--you); box-shadow: none; }
+.buttons #abandon { margin-left: auto; color: var(--bad); }
+button:disabled { opacity: 0.55; cursor: default; }
+#refused { margin: 10px 0 0; color: var(--bad); }
+footer { position: absolute; left: 32px; right: 32px; bottom: 18px; }
+#follow { margin-bottom: 8px; background: var(--panel); }
+#follow[aria-pressed="true"] { color: #fff; background: var(--ink); }
+#steps { display: flex; gap: 4px; margin: 0; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; list-style: none; border-radius: 10px; background: var(--panel); }
+#steps li { flex: 1 0 auto; padding: 9px 6px 6px; border-top: 5px solid #00000022; font-size: 14px; line-height: 1.2; white-space: nowrap; }
+#steps .past { border-color: var(--who); }
+#steps [aria-current] { border-color: var(--who); font-weight: 700; }
+#steps .live { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { border-color: #00000022; } }
+@media (prefers-reduced-motion: reduce) { #steps .live { animation: none; } }
+@media (max-width: 860px) {
+  main { padding: 8px 8px 10px; }
+  header, #ask { width: 100%; padding: 12px 14px; }
+  #ask { position: absolute; left: 8px; right: 8px; bottom: 130px; width: auto; max-height: 55vh; }
+  h1 { font-size: 23px; }
+  footer { left: 8px; right: 8px; bottom: 10px; }
 }

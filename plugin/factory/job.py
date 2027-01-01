@@ -16,6 +16,7 @@ from factory import brief, checks, config, formatting, git, record, routing, scr
 from factory import spec as spec_mod
 
 SPECS_DIR = Path("docs/specs")
+HOW_TO_ANSWER = " Approve it with "  # in a blocked reason, before its terminal commands
 MAX_TEST_REPORTS = 2  # wrong tests a job's builders may report before a person decides
 
 
@@ -270,12 +271,12 @@ def _undecided_changes(root: Path, job: dict) -> list[str]:
 
 def _wait_for_plan_approval(job: dict, areas: list[str]) -> None:
     """A person reads the plan before any test is written."""
-    changes = f"It changes: {', '.join(areas)}. " if areas else ""
+    changes = f" It changes: {', '.join(areas)}." if areas else ""
     job["plan_review"] = "waiting"
     _block(
         job,
-        f"the plan is ready for you: read {record.plan_path(job['id']).as_posix()}. "
-        f"{changes}Approve it with /factory:resume {job['id']} <notes>, send it back with "
+        f"the plan is ready for you: read {record.plan_path(job['id']).as_posix()}."
+        f"{changes}{HOW_TO_ANSWER}/factory:resume {job['id']} <notes>, send it back with "
         f"/factory:revise {job['id']} <what to change>, or reject it with "
         f"factoryctl abandon {job['id']} <reason>",
     )
@@ -287,8 +288,8 @@ def _wait_for_change_approval(job: dict, areas: list[str]) -> None:
     why = "this is a small fix" if record.is_fix(job) else "the plan did not say so"
     _block(
         job,
-        f"the job changes: {', '.join(areas)}, but {why}. Read the diff from {job['base'][:12]}. "
-        f"Approve it with /factory:resume {job['id']} <notes>, or stop with "
+        f"the job changes: {', '.join(areas)}, but {why}. Read the diff from {job['base'][:12]}."
+        f"{HOW_TO_ANSWER}/factory:resume {job['id']} <notes>, or stop with "
         f"factoryctl abandon {job['id']} <reason> and write a new spec",
     )
 

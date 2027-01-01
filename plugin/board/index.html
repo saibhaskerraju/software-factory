@@ -4,55 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Factory board</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="board.css">
 </head>
 <body>
-  <header>
-    <h1>Factory board <span id="app"></span></h1>
-    <span id="link" class="link">connecting…</span>
-  </header>
+  <canvas id="hall" tabindex="0" aria-label="The job on the robot line, in 3D. Drag or use the arrow keys to turn, scroll to zoom."></canvas>
+  <div id="labels" aria-hidden="true"></div>
   <main>
-    <section id="floor" aria-label="The factory floor, live"></section>
-    <aside>
-      <section aria-labelledby="jobs-title">
-        <h2 id="jobs-title">Jobs</h2>
-        <ul id="jobs"></ul>
-        <p id="no-jobs" hidden>No jobs yet. Start one with <code>/factory:run docs/specs/&lt;id&gt;/spec.md</code>.</p>
-      </section>
-      <section id="detail" hidden>
-        <h2 id="detail-title"></h2>
-        <p id="now"></p>
-        <ol id="next" class="chips" aria-label="Stages still to come"></ol>
-        <div id="ask" class="ask" hidden>
-          <p id="reason"></p>
-          <label for="answer">Your answer, for the next agent</label>
-          <textarea id="answer" rows="3"></textarea>
-          <div class="buttons">
-            <button id="resume" type="button">Resume with this answer</button>
-            <button id="revise" type="button" hidden>Send the plan back</button>
-            <button id="abandon" type="button" class="danger">Abandon the job</button>
-          </div>
-        </div>
-        <div id="tell" hidden>
-          <label for="note">A note for the next agent</label>
-          <textarea id="note" rows="2"></textarea>
-          <div class="buttons">
-            <button id="send-note" type="button">Send note</button>
-            <button id="stop" type="button" class="danger">Abandon the job</button>
-          </div>
-        </div>
-        <p id="said" role="status"></p>
-        <h3>Activity</h3>
-        <ol id="activity" class="feed"></ol>
-        <div id="gate" hidden>
-          <h3>Gate log <span id="gate-path"></span></h3>
-          <pre id="gate-lines"></pre>
-        </div>
-        <h3>Timeline</h3>
-        <ol id="events" class="feed"></ol>
-      </section>
-    </aside>
+    <header>
+      <h1 id="title">Connecting…</h1>
+      <p id="now" role="status"></p>
+      <p id="failures" hidden></p>
+      <p id="said" role="status" hidden></p>
+      <p id="link" role="status" hidden>Connection lost. Trying again…</p>
+      <p id="flat" hidden>This browser cannot draw the 3D view. Everything else works.</p>
+    </header>
+    <section id="ask" aria-labelledby="question" hidden>
+      <h2 id="question"></h2>
+      <p id="reason"></p>
+      <label for="answer" id="answer-label"></label>
+      <textarea id="answer" rows="3"></textarea>
+      <div class="buttons">
+        <button id="resume" type="button"></button>
+        <button id="revise" type="button">Send back</button>
+        <button id="abandon" type="button">Abandon</button>
+      </div>
+      <p id="refused" role="alert" hidden></p>
+    </section>
+    <footer>
+      <button id="follow" type="button" aria-pressed="true" hidden>Follow the job</button>
+      <ol id="steps" hidden aria-label="The job's steps"></ol>
+    </footer>
   </main>
+  <script src="three.min.js"></script>
+  <script src="kit.js"></script>
+  <script src="hall.js"></script>
+  <script src="view.js"></script>
   <script src="board.js"></script>
 </body>
 </html>
