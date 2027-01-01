@@ -4,6 +4,10 @@ from pathlib import Path
 
 from factory import lessons, record
 
+IMAGES = (".png", ".jpg", ".jpeg", ".webp")
+# Where the template's `task e2e` leaves a picture of each passing test's last screen.
+SCREENSHOTS = Path("frontend/test-results/screens")
+
 
 def _posix(path: Path | str) -> str:
     """A repo-relative path as agents and reports should see it, on any host."""
@@ -54,6 +58,7 @@ def _task(job: dict) -> str:
 def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     """Findings to fix, gate flags, a person's answers and lessons, when there are any."""
     lines: list[str] = []
+    lines += _pictures(root, job, agent)
     if job["fix_inputs"] and job["stage"] in ("fix", "fix-tests"):
         findings = [f"- {_posix(p)}" for p in job["fix_inputs"]]
         lines += ["", "## Fix these findings", *findings]
@@ -78,6 +83,33 @@ def _brief_context(root: Path, job: dict, agent: str) -> list[str]:
     if found:
         lines += ["", "## Lessons from earlier jobs", *[f"- {text}" for text in found]]
     return lines
+
+
+def _pictures(root: Path, job: dict, agent: str) -> list[str]:
+    """How the screens should look and do look, for the agents that plan, build or judge them."""
+    sees_target = agent in ("planner", "ui-reviewer") or job["stage"] in ("build:web", "fix")
+    if "web" not in job["layers"] or not sees_target:
+        return []
+    lines: list[str] = []
+    if wanted := _images(root, Path(job["spec"]).parent / "screens"):
+        lines += [
+            "",
+            "## Reference images",
+            "How a person wants these screens to look. Open each one. Match the layout and "
+            "style, not the exact pixels or sample text; where one contradicts the spec, the "
+            "spec wins.",
+            *wanted,
+        ]
+    if job["stage"] in ("review", "fix"):
+        taken = _images(root, SCREENSHOTS) or ["- none: this app's `task e2e` takes none"]
+        lines += ["", "## Screenshots from the last gate", *taken]
+    return lines
+
+
+def _images(root: Path, folder: Path) -> list[str]:
+    """The images in a folder of the app, as list items."""
+    found = (p for p in (root / folder).glob("*") if p.suffix.lower() in IMAGES)
+    return [f"- {_posix(p.relative_to(root))}" for p in sorted(found)]
 
 
 def _since_last_review(root: Path, job: dict, reviewer: str) -> list[str]:

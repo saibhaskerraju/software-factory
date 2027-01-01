@@ -3,7 +3,7 @@ name: spec
 description: Turn a finished EGM design doc into a factory spec draft (front matter, numbered acceptance criteria, layer sections), filed in the inbox for a new app or in docs/specs for an existing one. Also drafts a small fix straight from a description. Use after /egm:egm-draft and its reviews, or for a small fix, when the user says /factory:spec.
 argument-hint: <EGM design doc, e.g. design_draft.md | what to fix> [slug]
 disable-model-invocation: true
-allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(mkdir *), Bash(mv *), Bash(ls *), Read, Write, Glob
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(mkdir *), Bash(mv *), Bash(cp *), Bash(ls *), Read, Write, Glob
 ---
 
 # EGM design doc → factory spec
@@ -37,6 +37,10 @@ Ask the user, one short message, only for what the design doc does not state:
   unsure, ask; a new app is always a `feature`.
 - **quality needs** (a feature only): performance, security, privacy and logging
   needs beyond the usual standards. Ask once for all four; "none" is a fine answer.
+- **reference images** (`web` only): ask "Do you have a picture of how any screen
+  should look? A sketch, a mockup or a screenshot of a similar app. This is
+  optional: say skip, or add them later." Take paths to image files. Never press
+  for one, and never list a missing one as an open question.
 - **slug**: 2-4 words for the id, e.g. `basic-calculator`.
 
 ## 3. Write the draft
@@ -72,11 +76,16 @@ it again; never write the spec file yourself.
 If there are EGM files, move them (design doc, `concepts_brief.md`, review reports) into
 `<spec folder>/egm/` with `mkdir` and `mv`, after listing them to the user.
 
+If the user gave reference images, copy them into `<spec folder>/screens/` with
+`mkdir` and `cp`, named after the screen: `todo-list.png`. Use png, jpg or webp.
+
 ## 5. Hand over
 
 Tell the user:
 - the spec path, the type, the layers and the number of criteria;
 - each open question, if `open_questions` is not empty;
+- with a web layer: the reference images filed, or that they may still add some to
+  `<spec folder>/screens/` and commit them, any time before the job starts;
 - next: optionally `/egm:egm-review <spec path>` and `/egm:egm-resolve` on the
   spec itself; then read it, clear "Open questions", set `status: approved`
   yourself (Claude is blocked from doing it), and commit;

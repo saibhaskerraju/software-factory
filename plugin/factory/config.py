@@ -6,7 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-# approve_plan: stop only for a plan that changes something listed in impact.AREAS.
+# approve_plan: true stops after every plan; this value stops only for a plan that
+# changes something listed in impact.AREAS.
 WHEN_IT_MATTERS = "when_it_matters"
 
 
@@ -24,7 +25,7 @@ class AppConfig:
     max_gate_failures: int = 5
     max_review_rounds: int = 3
     check_timeout_minutes: int = 30
-    approve_plan: bool | str = WHEN_IT_MATTERS
+    approve_plan: bool | str = True
 
 
 def _is_approval(value: object) -> bool:

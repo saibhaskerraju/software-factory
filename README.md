@@ -51,8 +51,9 @@ see [Small fixes](#small-fixes).
    what the design does not state (app name, layers, type, quality needs), writes
    the spec in the factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
-   app), and moves the EGM files into an `egm/` folder beside it. Optionally run
-   `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
+   app), and moves the EGM files into an `egm/` folder beside it. For an app with
+   screens it also asks for [reference images](#how-the-screens-look), which you may skip.
+   Optionally run `/egm:egm-review` and `/egm:egm-resolve` once more on the spec itself.
 5. **Approve it yourself**: read it, make sure "Open questions" is empty, set
    `status: approved` and commit. Claude is blocked from writing that line, and
    the factory refuses specs that are not approved or still have open questions.
@@ -81,10 +82,19 @@ criteria and what is out of scope. The job skips the plan; tests, build, gate an
 review stay the same. If the fix changes the database, the public API or
 dependencies, the job always stops and asks you, whatever `approve_plan` says.
 
+### How the screens look
+
+`task e2e` saves a picture of each passing test's last screen, and `ui-reviewer` opens
+them to find broken layouts. If you have a picture of how a screen should look (a sketch,
+a mockup, a screenshot of a similar app), the planner, the builder and the reviewer use it too.
+
+This is optional. `/factory:spec` asks once. To add one later, put it in the spec's
+folder as `screens/<screen>.png` (jpg and webp also work) and commit it before you start
+the job. Agents match its layout and style, not its exact pixels.
+
 ### When a job stops for your approval
 
-A plan says whether it changes the database, the public API or dependencies. If it
-does, the job stops after the plan and you pick one of three answers, on the board
+A feature stops after its plan. Read it, then pick one of three answers, on the board
 or as a command:
 
 - approve it: `/factory:resume <id> <notes>`;
@@ -92,12 +102,13 @@ or as a command:
   plan and the job stops for you again;
 - reject it: "Abandon" on the board, or `factoryctl abandon <id> <reason>`.
 
+A plan says whether it changes the database, the public API or dependencies.
 `factoryctl` compares the finished code with what you approved each time the job
 reaches the gate. A change to one of those three that the plan did not announce
 stops the job, and you approve it or abandon the job.
 
-Set `approve_plan` (below) to `true` to stop after every plan, or to `false` to
-never stop for these changes in a feature.
+To be asked less, set `approve_plan` (below) to `"when_it_matters"`, which stops only for
+a plan that changes one of those three, or to `false` to never stop a feature for them.
 
 If you change a spec after approving it, the job stops too. Commit the change, then
 run `/factory:resume <id> <why>`: it accepts the new spec and restarts the job from
@@ -205,8 +216,10 @@ the work.
 
 ### Models and tokens
 
-Each model is set where it runs, so a job costs the same whatever model your
-session uses:
+Each model is set where it runs, so a job does not depend on the model your
+session uses. Every agent runs at medium effort, which is how much it thinks before it
+acts: change the `effort:` line in `plugin/agents/<agent>.md` to `low`, `high`, `xhigh`
+or `max`.
 
 | Where | Model | Why |
 |-------|-------|-----|
@@ -244,6 +257,11 @@ one that is long, spans lines or holds a credential, and approves the rest so
 that a job does not stop to ask.
 
 ### Standards
+
+The app's tests come in tiers. `task verify` runs the unit tests, the API tests (Bruno)
+and the browser tests (Playwright), so every job does. Load tests (k6, `task perf`) are
+run by a person: a speed target goes under "Quality needs" in the spec, never in its
+acceptance criteria.
 
 The app's own `task verify` checks its standards: layering, function size, 80% test
 coverage and logging, in every app made from the current template. The factory adds:
@@ -289,7 +307,7 @@ Optional, in the app's `factory.json`:
   "max_gate_failures": 5,
   "max_review_rounds": 3,
   "check_timeout_minutes": 30,
-  "approve_plan": "when_it_matters"
+  "approve_plan": true
 }
 ```
 

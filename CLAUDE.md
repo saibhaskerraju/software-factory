@@ -31,6 +31,7 @@ in other repositories; it never builds an app here. See `README.md` for the flow
 
 ## Changing agents and skills
 - Agents live in `plugin/agents/`, skills in `plugin/skills/<name>/SKILL.md`.
-- Run `claude plugin validate .` after changing manifests, agents or skills.
+- Run `claude plugin validate .` and `claude plugin validate plugin` after changing
+  manifests, agents or skills.
 - A rule an agent breaks repeatedly belongs in the gate or the guard, not in a
   longer prompt.

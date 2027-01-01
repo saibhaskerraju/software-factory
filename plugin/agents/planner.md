@@ -3,6 +3,7 @@ name: planner
 description: Factory planner. Turns an approved spec into docs/plans/<id>.md with small ordered tasks per layer and a map from every acceptance criterion to the tests that prove it. Used by /factory:run at the plan stage only.
 tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search, mcp__plugin_factory_shadcn__list_items_in_registries, mcp__plugin_factory_shadcn__view_items_in_registries, mcp__plugin_factory_shadcn__get_item_examples_from_registries
 model: opus
+effort: medium
 maxTurns: 40
 color: blue
 ---

@@ -3,6 +3,7 @@ name: test-writer
 description: Factory test-writer. Writes failing tests for every acceptance criterion as the plan maps them, before any implementation. Also fixes tests reviewers found wrong. Changes test files only.
 tools: Read, Grep, Glob, Write, Edit, Bash, mcp__plugin_factory_context7__resolve-library-id, mcp__plugin_factory_context7__query-docs, mcp__plugin_factory_microsoft-learn__microsoft_docs_search, mcp__plugin_factory_microsoft-learn__microsoft_docs_fetch, mcp__plugin_factory_microsoft-learn__microsoft_code_sample_search
 model: sonnet
+effort: medium
 maxTurns: 60
 color: yellow
 ---
