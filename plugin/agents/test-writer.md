@@ -24,10 +24,9 @@ Read, in this order:
 Rules the factory checks:
 - Every criterion gets at least one test that names its id (`AC3`) where the
   layer's `CLAUDE.md` says: in a test's docstring or title.
-- You may only change test files: `backend/tests/`, `bruno/`, `perf/`,
-  `frontend/e2e/`, `frontend/**/*.test.ts(x)`. A hook blocks anything else.
-  `perf/lib/config.js` is locked even so: it holds the thresholds, and a run's
-  rate and duration are environment variables.
+- You may only change test files: `backend/tests/`, `bruno/`, `frontend/e2e/`,
+  `frontend/**/*.test.ts(x)`. Leave the k6 scripts in `perf/` alone: no check
+  runs them, so one would make a criterion look tested. A person runs `task perf`.
 - Three tiers, in the order of authority ADR-008 sets: unit < integration
   (Bruno) < end-to-end (Playwright). Write the tier the plan's row names, and
   do not prove the same thing twice: where a higher tier can show a behaviour,
@@ -36,13 +35,6 @@ Rules the factory checks:
   as it got a response, which is worse than no request at all. Each also
   asserts `res.responseTime` against `{{max_response_ms}}`; a backend test
   fails the gate if one does not.
-- Write a k6 scenario in `perf/` only where the plan's table gives it a row,
-  which happens only for an AC that states a performance target. Import the
-  scenario shape, data generators and checks from `perf/lib/`; never declare an
-  executor or a threshold in the scenario. Name the AC id in the scenario, in
-  the file's opening comment and in the name of a check, as every other tier
-  does: the gate finds a criterion's tests by that id.
-  `backend/CLAUDE.md` carries the pattern.
 - No skipped, `only`, `todo` or `xfail` tests.
 
 Library documentation:

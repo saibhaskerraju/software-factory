@@ -11,9 +11,8 @@ TEST_GLOBS = (
     # The integration tier (ADR-008): the test-writer writes these, the builder
     # may not, and they count towards a criterion like any other test.
     "bruno/*",
-    # The performance tier (ADR-009). Same reason, with one difference: a
-    # scenario is written only for a criterion that states a performance
-    # requirement, so most jobs add none.
+    # The performance tier (ADR-009). Listed so that the builder may not change
+    # it; no agent is asked to write one, because nothing in a job runs it.
     "perf/*",
     "scripts/test_*.py",
 )
