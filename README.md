@@ -88,6 +88,12 @@ see [Small fixes](#small-fixes).
    To have the factory deal with your comments or a failed check, run
    `/factory:run <id>` again: see [After the pull request opens](#after-the-pull-request-opens).
 
+### The app's README
+
+A new app's README starts with the goal from its first spec. After each merge, GitHub updates
+its list of features and a diagram of its pages, API and tables from the code. Jobs never
+touch those parts, so several pull requests can be open at once.
+
 ### Deploying to Azure
 
 `/factory:spec` asks whether a new app goes on Azure: **Yes** or **Not now**. Either way the

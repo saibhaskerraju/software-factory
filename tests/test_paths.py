@@ -72,6 +72,12 @@ def test_the_codeql_scan_is_locked(path: str) -> None:
     assert paths.matches(path, paths.LOCKED_GLOBS)
 
 
+def test_the_drawn_diagram_is_locked_and_the_readme_is_not() -> None:
+    for theme in ("light", "dark"):
+        assert paths.matches(f"docs/architecture-{theme}.svg", paths.LOCKED_GLOBS)
+    assert not paths.matches("README.md", paths.LOCKED_GLOBS)
+
+
 def test_azure_files_need_a_person_and_the_setup_is_locked() -> None:
     for path in ("infra/apps.bicep", "infra/main.bicep", "infra/modules/network.bicep"):
         assert paths.matches(path, paths.SENSITIVE_GLOBS)

@@ -10,6 +10,8 @@ from factory import git, screens
 from factory import spec as spec_mod
 
 DEFAULT_TEMPLATE = "saibhaskerraju/fullstack"
+# Around the app's purpose in its README. The app updates the rest of it after each merge.
+GOAL = ("<!-- readme:goal -->", "<!-- /readme:goal -->")
 
 
 class NewAppError(Exception):
@@ -79,6 +81,7 @@ def _initialise(target: Path, spec: spec_mod.Spec) -> None:
     init = ["scripts/init.py", spec.app, "--abbr", spec.abbr, "--layers", layers]
     _run(target, sys.executable, *init, "--template-commit", commit)
     _record_azure(target, spec.azure)
+    _describe(target, spec_mod.goal(spec.path))
     if "api" in spec.layers:
         _run(target, "task", "contract:update")
     git.run(target, "add", "-A")
@@ -91,6 +94,17 @@ def _record_azure(target: Path, answer: str) -> None:
     manifest = json.loads(path.read_text(encoding="utf-8"))
     text = json.dumps({**manifest, "azure": answer}, indent=2) + "\n"
     path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def _describe(target: Path, goal: str) -> None:
+    """Say in the README what the app is for. An older template's README has no place for it."""
+    path = target / "README.md"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    before, opened, rest = text.partition(GOAL[0])
+    _, closed, after = rest.partition(GOAL[1])
+    if opened and closed:
+        text = f"{before}{GOAL[0]}\n\n{goal}\n\n{GOAL[1]}{after}"
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _add_spec(target: Path, source: Path, spec: spec_mod.Spec) -> None:

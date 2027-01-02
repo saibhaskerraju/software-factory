@@ -7,6 +7,7 @@ import pytest
 
 from conftest import commit_file, git, spec_text
 from factory import new
+from factory import spec as spec_mod
 from factory.spec import SpecError
 
 INIT = """import json, sys
@@ -74,6 +75,30 @@ def test_creates_inits_and_commits_the_spec(tmp_path: Path, template: Path, monk
     assert git(app, "status", "--porcelain") == ""
     assert "origin/main" in git(app, "branch", "-r")
     assert calls == [("--public",), ("task", "contract:update")]
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_the_readme_says_what_the_app_is_for(
+    tmp_path: Path, template: Path, monkeypatch, marked: bool
+) -> None:
+    start, end = new.GOAL if marked else ("", "")
+    source = tmp_path / "template"
+    old = f"# Todo\n\n{start}\n\nWhat this app is for.\n\n{end}\n\n## Features\n"
+    commit_file(source, "README.md", old)
+    git(source, "push", "-q", str(template), "HEAD")
+    monkeypatch.setattr(new, "_run", fake_gh(template, []))
+    spec = tmp_path / "inbox/spec.md"
+    spec.parent.mkdir()
+    spec.write_text(spec_text())
+    workdir = tmp_path / "apps"
+    workdir.mkdir()
+    app = new.create(spec, "someone", workdir)
+    readme = (app / "README.md").read_text()
+    goal = spec_mod.goal(spec)
+    assert goal
+    expected = old.replace("What this app is for.", goal) if marked else old
+    assert readme == expected
+    assert git(app, "status", "--porcelain") == ""
 
 
 def test_a_private_app_only_when_asked(tmp_path: Path, template: Path, monkeypatch) -> None:

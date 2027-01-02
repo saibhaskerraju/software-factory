@@ -47,6 +47,8 @@ LOCKED_GLOBS = (
     "docs/factory/runs/*",
     # `task azure:setup`, which a person runs with Owner rights on a subscription.
     "infra/setup/*",
+    # GitHub redraws them after each merge. From a job, they would conflict with other jobs.
+    "docs/architecture-*.svg",
     "factory.json",
     *STANDARD_GLOBS,
 )

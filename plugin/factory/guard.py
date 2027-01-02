@@ -190,7 +190,8 @@ def reason_to_deny(path: str, agent: str, write: bool, draft_spec: bool = False)
     if paths.matches(path, paths.LOCKED_GLOBS) or paths.matches(path, JOB_STATE):
         return (
             f"{path} is locked: specs, factory.json, job state, run records, telemetry, the "
-            "Azure setup and the checks of the template's standards never change here"
+            "Azure setup, the README's diagram and the checks of the template's standards never "
+            "change here"
         )
     if agent == "builder" and paths.is_test(path):
         return f"{path} is a test; builders never change tests. Report WRONG TEST if one is"

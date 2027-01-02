@@ -26,7 +26,7 @@ allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Re
    factory repo unless the user said otherwise):
    `factoryctl new <spec> --owner <owner> --workdir <folder>`, with `--private` if the
    arguments have it. This creates the repo from the template, runs its init for the layers,
-   commits the spec to `docs/specs/<id>/` and pushes.
+   puts the spec's goal in the app's README, commits the spec to `docs/specs/<id>/` and pushes.
 5. Tell the user the new folder, then the steps in `next` of the result, in order: for each its
    title, where to run it, its `commands` exactly as written, what `about` says, and whether it
    is optional. Leave none out and add none. Then say:
