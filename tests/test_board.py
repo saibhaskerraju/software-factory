@@ -201,3 +201,43 @@ def test_own_window_command_starts_a_board(app_repo: Path) -> None:
         assert running.stdout is not None
         assert "token=" in json.loads(running.stdout.readline())["url"]
         running.terminate()
+
+
+def test_windows_gets_a_window_that_outlives_the_command(app_repo: Path, monkeypatch) -> None:
+    started: list[tuple[list[str], int]] = []
+
+    def popen(command: list[str], creationflags: int) -> None:
+        started.append((command, creationflags))
+
+    monkeypatch.setattr(board.subprocess, "Popen", popen)
+    assert board.open_window(app_repo, windows=True)["window"] is True
+    ((command, flags),) = started
+    assert command[-4:] == ["--root", str(app_repo), "board", "--browser"]
+    assert flags == board.NEW_CONSOLE
+
+
+def test_elsewhere_the_caller_runs_the_board(app_repo: Path, monkeypatch) -> None:
+    monkeypatch.setattr(board.subprocess, "Popen", None)
+    found = board.open_window(app_repo, windows=False)
+    assert found == {"window": False, "own_window": board.own_window(app_repo, windows=False)}
+
+
+def test_no_window_opens_outside_an_app(tmp_path: Path) -> None:
+    with pytest.raises(config.ConfigError, match="not found"):
+        board.open_window(tmp_path, windows=True)
+
+
+def test_the_window_opens_the_page_and_speaks_to_a_person(
+    app_repo: Path, monkeypatch, capsys
+) -> None:
+    opened: list[str] = []
+
+    def interrupted(server: board.BoardServer) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(board.webbrowser, "open", opened.append)
+    monkeypatch.setattr(board.BoardServer, "serve_forever", interrupted)
+    board.serve(app_repo, browser=True)
+    (url,) = opened
+    text = capsys.readouterr().out
+    assert url in text and "Close this window to stop the board" in text

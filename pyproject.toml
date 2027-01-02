@@ -1,6 +1,6 @@
 [project]
 name = "software-factory"
-version = "0.5.0"
+version = "0.6.0"
 description = "Claude Code plugin that turns approved specs into reviewed pull requests."
 requires-python = ">=3.12"
 dependencies = []

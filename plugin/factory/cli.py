@@ -63,7 +63,11 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("status")
     sub.add_parser("azure")
     sub.add_parser("runs").add_argument("job", nargs="?")
-    sub.add_parser("board").add_argument("--port", type=int, default=0)
+    live = sub.add_parser("board")
+    live.add_argument("--port", type=int, default=0)
+    how = live.add_mutually_exclusive_group()
+    how.add_argument("--window", action="store_true", help="start it in a window of its own")
+    how.add_argument("--browser", action="store_true", help="open the page in the browser")
     wait = sub.add_parser("wait")
     wait.add_argument("job")
     wait.add_argument("--minutes", type=float, default=9.0)
@@ -171,7 +175,9 @@ def dispatch(args: argparse.Namespace) -> object:
         "status": lambda: _status(root),
         "azure": lambda: azure.status(root),
         "runs": lambda: runs.load(root, args.job) if args.job else runs.compare(root),
-        "board": lambda: board.serve(root, args.port),
+        "board": lambda: (
+            board.open_window(root) if args.window else board.serve(root, args.port, args.browser)
+        ),
         "wait": lambda: job.wait_for_person(root, args.job, args.minutes * 60),
         "new": lambda: {
             "app": str(
