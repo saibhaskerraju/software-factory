@@ -1,8 +1,8 @@
-"""factoryctl board: watch this app's factory job live in a browser, and answer it.
+"""factoryctl board and guide: one page with the steps to take and the live job.
 
 It listens on 127.0.0.1 only, behind a random token in the URL. It decides
 nothing: it reads the job files, and its buttons call the same job functions as
-`factoryctl resume`, `revise` and `abandon`.
+`factoryctl resume`, `revise` and `abandon`. It runs no command: the steps are to copy.
 """
 
 import hmac
@@ -19,12 +19,12 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, urlparse
 
-from factory import config, record, routing
+from factory import config, guide, record, routing
 from factory import job as job_mod
 
 STATIC = Path(__file__).resolve().parent.parent / "board"
 HTML, CSS = "text/html; charset=utf-8", "text/css; charset=utf-8"
-SCRIPTS = ("three.min.js", "kit.js", "hall.js", "view.js", "board.js")
+SCRIPTS = ("three.min.js", "kit.js", "hall.js", "view.js", "board.js", "guide.js")
 FILES = {
     "/": ("index.html", HTML),
     "/board.css": ("board.css", CSS),
@@ -55,12 +55,14 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 SCRIPT = STATIC.parent / "factoryctl.py"
 # subprocess.CREATE_NEW_CONSOLE, which Python defines on Windows only.
 NEW_CONSOLE = 0x00000010
-WINDOW_TEXT = """Live factory board of {app}
+# The two views of the page, and the command that opens each.
+VIEWS = ("board", "guide")
+WINDOW_TEXT = """Factory page of {name}
 
 {url}
 
 It opens in your browser. The link works only on this computer; do not share it.
-Close this window to stop the board. The job does not need it.
+Close this window to stop the page. The job does not need it.
 """
 
 
@@ -130,10 +132,17 @@ def state(root: Path) -> dict:
     return {"app": app.name, "job": view(job, app) if job else None}
 
 
+def page(root: Path, key: str = "") -> dict:
+    """Everything the page shows: the steps of a track, and the job of its app."""
+    track = guide.find(root, key)
+    job = state(track.app_root) if track.app_root else {"app": track.app, "job": None}
+    return {**job, "guide": guide.view(root, track.key)}
+
+
 def version(root: Path) -> tuple:
-    """Changes whenever a job file changes."""
+    """Changes whenever a file the page shows changes."""
     found = []
-    for path in (root / record.JOBS_DIR).glob("*/job.json"):
+    for path in guide.watched(root):
         try:
             info = path.stat()
         except OSError:
@@ -157,15 +166,16 @@ class BoardServer(ThreadingHTTPServer):
 
     daemon_threads = True
 
-    def __init__(self, root: Path, port: int) -> None:
+    def __init__(self, root: Path, port: int, view: str = VIEWS[0]) -> None:
         super().__init__(("127.0.0.1", port), Handler)
         self.root = root
+        self.view = view
         self.token = secrets.token_urlsafe(18)
 
     @property
     def url(self) -> str:
         """The address to open, token included."""
-        return f"http://127.0.0.1:{self.server_port}/?token={self.token}"
+        return f"http://127.0.0.1:{self.server_port}/?token={self.token}&view={self.view}"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -178,33 +188,46 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         url = urlparse(self.path)
-        token = parse_qs(url.query).get("token", [""])[0]
+        query = parse_qs(url.query)
+        token, track = (query.get(name, [""])[0] for name in ("token", "track"))
         if not self._trusted(token, public=url.path in PUBLIC):
             return
         if url.path in FILES:
             name, kind = FILES[url.path]
             self._send((STATIC / name).read_bytes(), kind)
         elif url.path == "/api/state":
-            self._json(state(self.board.root))
+            self._json(page(self.board.root, track))
         elif url.path == "/api/events":
-            self._stream()
+            self._stream(track)
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
-        """/api/jobs/<id>/<action> with {"text": ...}; the token must come in a header."""
+        """/api/jobs/<id>/<action> or /api/steps/<id>; the token must come in a header."""
         if not self._trusted(self.headers.get("X-Factory-Token", "")):
             return
         parts = urlparse(self.path).path.strip("/").split("/")
-        if len(parts) != 4 or parts[:2] != ["api", "jobs"]:
-            self.send_error(HTTPStatus.NOT_FOUND)
-            return
         length = int(self.headers.get("Content-Length") or 0)
         try:
-            text = str(json.loads(self.rfile.read(length) or b"{}").get("text", ""))
-            self._json(act(self.board.root, parts[2], parts[3], text))
+            body = json.loads(self.rfile.read(length) or b"{}")
+            text, track = str(body.get("text", "")), str(body.get("track", ""))
+            match parts:
+                case ["api", "jobs", job_id, action]:
+                    self._json(act(self._app_root(track), job_id, action, text))
+                case ["api", "steps", step]:
+                    guide.tick(self.board.root, track, step, text)
+                    self._json(page(self.board.root, track))
+                case _:
+                    self.send_error(HTTPStatus.NOT_FOUND)
         except (ValueError, record.JobError, FileNotFoundError) as error:
             self._json({"error": str(error)}, HTTPStatus.CONFLICT)
+
+    def _app_root(self, track: str) -> Path:
+        """The app whose job the page shows; the page only names one of the known tracks."""
+        found = guide.find(self.board.root, track).app_root
+        if found is None:
+            raise record.JobError("this app does not exist yet")
+        return found
 
     def _trusted(self, token: str, public: bool = False) -> bool:
         """Only this machine, by name (no DNS rebinding), with the token."""
@@ -225,8 +248,8 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, data: object, status: HTTPStatus = HTTPStatus.OK) -> None:
         self._send(json.dumps(data, default=str).encode(), "application/json", status)
 
-    def _stream(self) -> None:
-        """Server-sent events: the whole state each time a job file changes."""
+    def _stream(self, track: str) -> None:
+        """Server-sent events: the whole page each time a file it shows changes."""
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
@@ -236,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 current = version(self.board.root)
                 if current != last:
-                    payload = json.dumps(state(self.board.root), default=str)
+                    payload = json.dumps(page(self.board.root, track), default=str)
                     self.wfile.write(f"data: {payload}\n\n".encode())
                     last, quiet = current, 0.0
                 elif quiet >= HEARTBEAT_SECONDS:
@@ -252,36 +275,42 @@ class Handler(BaseHTTPRequestHandler):
         """Quiet: the board's terminal shows only its URL."""
 
 
-def own_window(root: Path, windows: bool = os.name == "nt") -> str:
-    """The command that runs this board in a terminal of its own, outside Claude Code."""
-    call = f'"{sys.executable}" -X utf8 "{SCRIPT}" --root "{root}" board'
+def _named(root: Path, view: str) -> str:
+    """What the page is about. Only the guide also works before there is an app."""
+    started = (root / guide.MANIFEST).is_file()
+    return config.load(root).name if started or view == "board" else root.name
+
+
+def own_window(root: Path, view: str = VIEWS[0], windows: bool = os.name == "nt") -> str:
+    """The command that runs this page in a terminal of its own, outside Claude Code."""
+    call = f'"{sys.executable}" -X utf8 "{SCRIPT}" --root "{root}" {view}'
     return f"& {call}" if windows else call
 
 
-def open_window(root: Path, windows: bool = os.name == "nt") -> dict:
-    """Start the board in a console window of its own, which Claude Code does not stop.
+def open_window(root: Path, view: str = VIEWS[0], windows: bool = os.name == "nt") -> dict:
+    """Start the page in a console window of its own, which Claude Code does not stop.
 
-    Only Windows can open one the same way everywhere; elsewhere the caller runs the board.
+    Only Windows can open one the same way everywhere; elsewhere the caller runs it.
     """
-    config.load(root)
+    _named(root, view)
     if windows:
         command = [sys.executable, "-X", "utf8", str(SCRIPT), "--root", str(root)]
-        subprocess.Popen([*command, "board", "--browser"], creationflags=NEW_CONSOLE)
-    return {"window": windows, "own_window": own_window(root, windows)}
+        subprocess.Popen([*command, view, "--browser"], creationflags=NEW_CONSOLE)
+    return {"window": windows, "own_window": own_window(root, view, windows)}
 
 
-def serve(root: Path, port: int = 0, browser: bool = False) -> None:
-    """Say where the board is, then serve until interrupted.
+def serve(root: Path, port: int = 0, browser: bool = False, view: str = VIEWS[0]) -> None:
+    """Say where the page is, then serve until interrupted.
 
     One JSON line for Claude; with browser, words for a person, and the page opens.
     """
-    app = config.load(root)
-    server = BoardServer(root, port)
+    name = _named(root, view)
+    server = BoardServer(root, port, view)
     if browser:
-        print(WINDOW_TEXT.format(app=app.name, url=server.url), flush=True)
+        print(WINDOW_TEXT.format(name=name, url=server.url), flush=True)
         webbrowser.open(server.url)
     else:
-        print(json.dumps({"url": server.url, "own_window": own_window(root)}), flush=True)
+        print(json.dumps({"url": server.url, "own_window": own_window(root, view)}), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

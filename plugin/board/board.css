@@ -20,6 +20,38 @@ button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 16px; bor
 .code { --who: var(--code); }
 .you { --who: var(--you); }
 
+/* The two views */
+nav { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 32px; background: #fff; border-bottom: 1px solid #c4ced4; }
+nav button { min-height: 40px; }
+nav button[aria-pressed="true"] { color: #fff; background: var(--ink); }
+#link { margin: 0 0 0 auto; color: var(--bad); font-weight: 600; }
+body[data-view="guide"] :is(#hall, #labels, main), body[data-view="board"] #guide { display: none; }
+
+/* The steps */
+#guide { position: fixed; inset: 56px 0 0; overflow: auto; padding: 24px 32px 48px; background: #f4f7f8; }
+#guide > p { max-width: 75ch; margin: 8px 0 0; }
+#guide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#guide-head h1 { margin-right: auto; }
+select { font: inherit; min-height: 44px; max-width: 100%; padding: 0 10px; border: 1px solid #7b868d; border-radius: 8px; color: inherit; background: #fff; }
+#next { font-weight: 600; }
+#unsaved { color: var(--bad); }
+#table { margin-top: 16px; overflow-x: auto; border: 1px solid #c4ced4; border-radius: 12px; background: #fff; }
+table { width: 100%; min-width: 1080px; border-collapse: collapse; font-size: 15px; }
+th, td { padding: 12px; text-align: left; vertical-align: top; border-bottom: 1px solid #dde4e8; }
+thead th { font-size: 14px; color: var(--soft); }
+.group th { padding: 10px 12px; background: #e7edf0; }
+.group button { min-height: 36px; margin-left: 12px; }
+tr.now { background: #fff6f0; box-shadow: inset 5px 0 var(--you); }
+tr.past { color: var(--soft); }
+td:nth-of-type(2) { width: 30%; }
+td:nth-of-type(6) { white-space: nowrap; }
+.command { display: flex; align-items: flex-start; gap: 8px; }
+.command + .command { margin-top: 8px; }
+.command code { flex: 1; padding: 8px 10px; border-radius: 6px; color: #fff; background: var(--ink); font: 14px/1.45 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+#table td button { min-height: 38px; padding: 0 12px; box-shadow: inset 0 0 0 1.5px #0003; }
+.tick { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: 15px; color: inherit; }
+.tick input { width: 20px; height: 20px; margin: 0; }
+
 /* Names over the stations */
 #labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 #labels div { position: absolute; left: 0; top: 0; }
@@ -27,9 +59,9 @@ button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 16px; bor
 #labels .now span { color: #fff; background: var(--ink); }
 
 /* The job, its question and its steps */
-main { position: fixed; inset: 0; padding: 28px 32px 18px; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+main { position: fixed; inset: 56px 0 0; padding: 20px 32px 18px; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
 header, #ask, footer > * { pointer-events: auto; }
-header, #ask { max-height: calc(100vh - 180px); overflow: auto; padding: 16px 18px; border-radius: 12px; background: var(--panel); }
+header, #ask { max-height: calc(100vh - 236px); overflow: auto; padding: 16px 18px; border-radius: 12px; background: var(--panel); }
 header { width: 400px; max-width: 100%; }
 h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 header p { margin: 8px 0 0; }
@@ -57,6 +89,8 @@ footer { position: absolute; left: 32px; right: 32px; bottom: 18px; }
 @keyframes pulse { 50% { border-color: #00000022; } }
 @media (prefers-reduced-motion: reduce) { #steps .live { animation: none; } }
 @media (max-width: 860px) {
+  nav { padding: 0 8px; }
+  #guide { padding: 16px 8px 32px; }
   main { padding: 8px 8px 10px; }
   header, #ask { width: 100%; padding: 12px 14px; }
   #ask { position: absolute; left: 8px; right: 8px; bottom: 130px; width: auto; max-height: 55vh; }

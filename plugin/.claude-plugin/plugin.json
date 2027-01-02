@@ -1,6 +1,6 @@
 {
   "name": "factory",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A software factory: approved specs in, reviewed pull requests out. Builds Next.js / FastAPI / Postgres apps from the fullstack template with a deterministic job state machine, a gate and specialised agents.",
   "author": {
     "name": "saibhaskerraju"

@@ -1,0 +1,201 @@
+[
+  {
+    "title": "Shape the idea",
+    "folder": "home",
+    "steps": [
+      {
+        "id": "brainstorm",
+        "title": "Brainstorm",
+        "kinds": ["new", "feature"],
+        "where": "claude",
+        "commands": ["/egm:egm-brainstorm <your idea>"],
+        "optional": true,
+        "about": "Asks questions and challenges the idea before anything is built.",
+        "gives": "A short brief",
+        "fact": "spec"
+      },
+      {
+        "id": "design",
+        "title": "Write the design",
+        "kinds": ["new", "feature"],
+        "where": "claude",
+        "commands": ["/egm:egm-draft"],
+        "optional": true,
+        "about": "Turns the brief into a design, section by section.",
+        "gives": "A design document",
+        "fact": "spec"
+      },
+      {
+        "id": "design-review",
+        "title": "Review the design",
+        "kinds": ["new", "feature"],
+        "where": "claude",
+        "commands": ["/egm:egm-review <design doc>", "/egm:egm-resolve"],
+        "optional": true,
+        "about": "Finds gaps and mistakes, then works through them. Repeat both until nothing blocking is left.",
+        "gives": "A list of findings, then a cleaner design",
+        "fact": "spec"
+      }
+    ]
+  },
+  {
+    "title": "Agree on what to build",
+    "folder": "home",
+    "steps": [
+      {
+        "id": "spec",
+        "title": "Make the spec",
+        "kinds": ["new", "feature"],
+        "where": "claude",
+        "commands": ["/factory:spec <design doc>"],
+        "optional": false,
+        "about": "Asks for what the design does not say. For a new app that includes its name, its abbreviation and whether it goes on Azure.",
+        "gives": "A draft spec",
+        "fact": "spec"
+      },
+      {
+        "id": "fix-spec",
+        "title": "Describe the fix",
+        "kinds": ["fix"],
+        "where": "claude",
+        "commands": ["/factory:spec <what to fix>"],
+        "optional": false,
+        "about": "Writes a short spec for a small change. It needs no design.",
+        "gives": "A draft spec",
+        "fact": "spec"
+      },
+      {
+        "id": "approve",
+        "title": "Approve the spec",
+        "kinds": ["new", "feature", "fix"],
+        "where": "editor",
+        "commands": ["status: approved"],
+        "optional": false,
+        "about": "Read the spec, clear its open questions, change \"status: draft\" to this line and commit it. Claude cannot do this for you.",
+        "gives": "An approved spec",
+        "fact": "approved"
+      }
+    ]
+  },
+  {
+    "title": "Create the app",
+    "folder": "home",
+    "steps": [
+      {
+        "id": "new",
+        "title": "Create the app",
+        "kinds": ["new"],
+        "where": "claude",
+        "commands": ["/factory:new {inbox_spec}"],
+        "optional": false,
+        "about": "Makes the app from the template. The GitHub repo is public unless you add --private, and a private app cannot go on Azure.",
+        "gives": "A GitHub repo, a local folder and, once its pipelines pass, the first images",
+        "fact": "app"
+      },
+      {
+        "id": "verify",
+        "title": "Check the empty app",
+        "kinds": ["new"],
+        "where": "terminal",
+        "folder": "app",
+        "commands": ["task env:local", "task verify"],
+        "optional": true,
+        "about": "Runs every check on your computer. Docker must be running. The first time is slow.",
+        "gives": "A pass or a fail"
+      }
+    ]
+  },
+  {
+    "title": "Put it online",
+    "folder": "app",
+    "azure": true,
+    "steps": [
+      {
+        "id": "azure-check",
+        "title": "Check it is ready for Azure",
+        "kinds": ["new"],
+        "where": "claude",
+        "commands": ["/factory:azure"],
+        "optional": true,
+        "about": "First wait until ci and then cd have passed on GitHub. This only looks; it creates nothing.",
+        "gives": "The go-ahead, or what to fix first"
+      },
+      {
+        "id": "azure-setup",
+        "title": "Set up Azure",
+        "kinds": ["new"],
+        "where": "terminal",
+        "commands": ["task azure:setup"],
+        "optional": true,
+        "about": "Costs money from here on. Once per app. It asks you to sign in, and changes nothing until you type yes. For another region than West Europe add LOCATION=<region>; it cannot change later.",
+        "gives": "A network, a place for the app, its database, and GitHub's access to Azure"
+      },
+      {
+        "id": "deploy",
+        "title": "Deploy the empty app",
+        "kinds": ["new"],
+        "where": "github",
+        "commands": ["Actions → cd → Run workflow"],
+        "optional": true,
+        "about": "Puts the app online now. Afterwards every merge deploys by itself.",
+        "gives": "A web address, in the summary of the run"
+      }
+    ]
+  },
+  {
+    "title": "Build it",
+    "folder": "app",
+    "steps": [
+      {
+        "id": "run",
+        "title": "Start the factory",
+        "kinds": ["new", "feature", "fix"],
+        "where": "claude",
+        "commands": ["/factory:run {spec}"],
+        "optional": false,
+        "about": "Writes the tests and the code, checks them and reviews them. Keep this session open.",
+        "gives": "A job you can follow",
+        "fact": "job"
+      },
+      {
+        "id": "follow",
+        "title": "Follow the job",
+        "kinds": ["new", "feature", "fix"],
+        "where": "board",
+        "commands": [],
+        "optional": false,
+        "about": "A feature stops once for you to approve its plan. The job may stop again if it needs you.",
+        "gives": "A finished job, then a pull request",
+        "fact": "done"
+      },
+      {
+        "id": "merge",
+        "title": "Review and merge",
+        "kinds": ["new", "feature", "fix"],
+        "where": "github",
+        "commands": ["Pull requests → Merge pull request"],
+        "optional": false,
+        "about": "Check everything under \"Needs a person before merge\", and that ci is green.",
+        "gives": "The change on master, and online if the app is on Azure"
+      }
+    ]
+  },
+  {
+    "title": "Remove it",
+    "folder": "app",
+    "azure": true,
+    "last": true,
+    "steps": [
+      {
+        "id": "remove",
+        "title": "Delete a throwaway app",
+        "kinds": ["new"],
+        "where": "terminal",
+        "commands": ["task azure:teardown DELETE_REPO=1"],
+        "optional": true,
+        "about": "Cannot be undone. Deletes everything in Azure with its data, then asks whether the GitHub repo goes too. Leave out DELETE_REPO=1 to keep the repo.",
+        "gives": "Nothing left in Azure, and no more costs"
+      }
+    ]
+  }
+]
