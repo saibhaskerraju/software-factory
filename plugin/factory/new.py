@@ -1,5 +1,6 @@
 """Create a new app repository from the template for an approved inbox spec."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -45,7 +46,12 @@ def create(
     screens.check(inbox_spec)
     if spec.type == "fix":
         raise NewAppError("a new app starts with a feature: set 'type: feature' in the spec")
-    spec_mod.check_abbr(spec)
+    spec_mod.check_new_app(spec)
+    if private and spec.azure == "yes":
+        raise NewAppError(
+            "a private app cannot go on Azure: Azure pulls its images without signing in. Leave "
+            "out --private, or set 'azure: later' in the spec and approve it again"
+        )
     target = workdir / spec.app
     if target.exists():
         raise NewAppError(f"{target} exists; pick another folder or app name")
@@ -72,10 +78,19 @@ def _initialise(target: Path, spec: spec_mod.Spec) -> None:
     layers = ",".join(spec.layers)
     init = ["scripts/init.py", spec.app, "--abbr", spec.abbr, "--layers", layers]
     _run(target, sys.executable, *init, "--template-commit", commit)
+    _record_azure(target, spec.azure)
     if "api" in spec.layers:
         _run(target, "task", "contract:update")
     git.run(target, "add", "-A")
     git.run(target, "commit", "-m", f"chore: initialise {spec.app} ({', '.join(spec.layers)})")
+
+
+def _record_azure(target: Path, answer: str) -> None:
+    """Keep the answer given at creation; `factoryctl azure` tells what is true today."""
+    path = target / "factory.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    text = json.dumps({**manifest, "azure": answer}, indent=2) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _add_spec(target: Path, source: Path, spec: spec_mod.Spec) -> None:

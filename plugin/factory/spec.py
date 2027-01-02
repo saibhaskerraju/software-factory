@@ -11,6 +11,8 @@ ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
 APP_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,38}[a-z0-9]$")
 # As the template's scripts/init.py checks it.
 ABBR_PATTERN = re.compile(r"^[a-z]{4,6}$")
+# Whether a new app goes on Azure right after it is created. Its files are there either way.
+AZURE = ("yes", "later")
 AC_PATTERN = re.compile(r"\bAC(\d+)\b")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 NO_QUESTIONS = ("", "none", "none.", "n/a", "-")
@@ -38,6 +40,7 @@ class Spec:
     fingerprint: str
     type: str = "feature"
     abbr: str = ""
+    azure: str = ""
 
 
 def parse_front_matter(text: str) -> tuple[dict[str, str | list[str]], str]:
@@ -188,6 +191,7 @@ def _validate(path: Path, text: str, fields: dict[str, str | list[str]], body: s
         fingerprint=fingerprint(text),
         type=type_,
         abbr=_abbr(fields),
+        azure=_azure(fields),
     )
 
 
@@ -199,12 +203,25 @@ def _abbr(fields: dict[str, str | list[str]]) -> str:
     return str(value) if value else ""
 
 
-def check_abbr(spec: Spec) -> None:
-    """A new app needs an abbreviation: Azure resources cannot be renamed later."""
+def _azure(fields: dict[str, str | list[str]]) -> str:
+    """'yes' or 'later', or '' where the spec does not say."""
+    value = fields.get("azure", "")
+    if value and value not in AZURE:
+        raise SpecError(f"'azure' must be one of: {', '.join(AZURE)}")
+    return str(value) if value else ""
+
+
+def check_new_app(spec: Spec) -> None:
+    """What only a new app's spec has to say: its abbreviation, and when it goes on Azure."""
     if not spec.abbr:
         raise SpecError(
             "a new app needs 'abbr' in the front matter: 4 to 6 lowercase letters that start "
             "its names in Azure and Application Insights. Ask the user for it"
+        )
+    if not spec.azure:
+        raise SpecError(
+            "a new app needs 'azure' in the front matter: 'yes' to put it on Azure once it is "
+            "created, or 'later'. Ask the user"
         )
 
 

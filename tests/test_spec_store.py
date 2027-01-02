@@ -113,11 +113,14 @@ def test_a_feature_without_screens_need_not(tmp_path: Path) -> None:
     ]
 
 
-def test_only_a_new_app_needs_an_abbreviation(app_repo: Path, tmp_path: Path) -> None:
-    without = DRAFT.replace("abbr: todo\n", "")
+@pytest.mark.parametrize(("field", "value"), [("abbr", "todo"), ("azure", "yes")])
+def test_only_a_new_app_needs_a_name_and_a_place_in_azure(
+    app_repo: Path, tmp_path: Path, field: str, value: str
+) -> None:
+    without = DRAFT.replace(f"{field}: {value}\n", "")
     write_draft(app_repo, without)
-    assert spec_store.save(app_repo, spec_store.draft_path(app_repo), "sharing")["abbr"] == ""
+    assert spec_store.save(app_repo, spec_store.draft_path(app_repo), "sharing")[field] == ""
     write_draft(tmp_path, without)
-    with pytest.raises(spec.SpecError, match="a new app needs 'abbr'"):
+    with pytest.raises(spec.SpecError, match=f"a new app needs '{field}'"):
         spec_store.save(tmp_path, spec_store.draft_path(tmp_path), "todo-list")
     assert list((tmp_path / "inbox/todo").iterdir()) == []

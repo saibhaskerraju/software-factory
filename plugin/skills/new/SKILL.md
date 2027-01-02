@@ -19,8 +19,8 @@ allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Re
    by the factory. Say who will see it: the repo is public, so anyone can read
    the code, the spec and the history, unless the arguments have `--private`.
    A private app is not scanned with CodeQL, whose free licence covers public code only, and
-   it cannot deploy to Azure as the template stands: Azure pulls its images without signing in,
-   so they must be public.
+   it cannot go on Azure: Azure pulls its images without signing in, so they must be
+   public. The factory refuses `--private` with `azure: yes`.
 3. Owner: use `--owner` from the arguments, else `gh api user --jq .login`.
 4. Create it from the folder that should contain the app (the parent of the
    factory repo unless the user said otherwise):
@@ -31,8 +31,11 @@ allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Re
    - open a Claude Code session in it,
    - run `task env:local && task verify` once to see the empty app green,
    - run `/factory:run docs/specs/<id>/spec.md`,
-   - to deploy to Azure: run `task azure:setup` themselves, in their own terminal, once per
-     app. It is manual: it asks for their Azure and GitHub sign-ins, needs the Owner role on
-     the subscription, and creates resources that cost money. Before it, a merge pushes
-     images to GHCR and deploys nothing; after it, every merge to `master` deploys.
-     `infra/README.md` in the app has the details. Never run it, or offer to.
+   - Azure, by the `azure` field of the result:
+     - `yes`: once `ci` and then `cd` have passed on GitHub, run `/factory:azure` in the app's
+       session. It checks that the app is ready and gives them the setup command, which they
+       run themselves, once per app. It costs money.
+     - `later`: nothing to do. The app works on their computer, CI tests every change and
+       the images go to GHCR, but nothing is deployed. When they want it on Azure, they run
+       `/factory:azure` in the app.
+     Never run an `azure:` task, or offer to.

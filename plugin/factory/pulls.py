@@ -62,6 +62,11 @@ def _gh(root: Path, path: str, method: str = "GET", body: dict | None = None) ->
     return result.stdout
 
 
+def get(root: Path, path: str) -> dict:
+    """One answer of GitHub's API, read only."""
+    return json.loads(_gh(root, path))
+
+
 def _list(root: Path, path: str, key: str = "") -> list[dict]:
     """Every page of a list; key names the list when the answer wraps it in an object."""
     found: list[dict] = []

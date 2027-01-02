@@ -41,6 +41,8 @@ def test_layers_are_put_in_build_order(tmp_path: Path) -> None:
         ({"abbr": "toolong"}, "'abbr'"),
         ({"abbr": "To-Do"}, "'abbr'"),
         ({"abbr": "[todo]"}, "'abbr'"),
+        ({"azure": "no"}, "'azure' must be one of: yes, later"),
+        ({"azure": "[yes]"}, "'azure'"),
     ],
 )
 def test_rejects_bad_front_matter(tmp_path: Path, changes: dict, message: str) -> None:
