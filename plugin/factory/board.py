@@ -9,8 +9,10 @@ import hmac
 import json
 import os
 import secrets
+import subprocess
 import sys
 import time
+import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -50,6 +52,16 @@ STEP_NAMES = {
 WORKERS = {"approve": "you", "gate": "factory code", "finish": "factory code"}
 POLL_SECONDS, HEARTBEAT_SECONDS = 0.5, 15.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+SCRIPT = STATIC.parent / "factoryctl.py"
+# subprocess.CREATE_NEW_CONSOLE, which Python defines on Windows only.
+NEW_CONSOLE = 0x00000010
+WINDOW_TEXT = """Live factory board of {app}
+
+{url}
+
+It opens in your browser. The link works only on this computer; do not share it.
+Close this window to stop the board. The job does not need it.
+"""
 
 
 def at(job: dict) -> str:
@@ -242,16 +254,34 @@ class Handler(BaseHTTPRequestHandler):
 
 def own_window(root: Path, windows: bool = os.name == "nt") -> str:
     """The command that runs this board in a terminal of its own, outside Claude Code."""
-    script = STATIC.parent / "factoryctl.py"
-    call = f'"{sys.executable}" -X utf8 "{script}" --root "{root}" board'
+    call = f'"{sys.executable}" -X utf8 "{SCRIPT}" --root "{root}" board'
     return f"& {call}" if windows else call
 
 
-def serve(root: Path, port: int = 0) -> None:
-    """Print the URL as one JSON line, then serve until interrupted."""
+def open_window(root: Path, windows: bool = os.name == "nt") -> dict:
+    """Start the board in a console window of its own, which Claude Code does not stop.
+
+    Only Windows can open one the same way everywhere; elsewhere the caller runs the board.
+    """
     config.load(root)
+    if windows:
+        command = [sys.executable, "-X", "utf8", str(SCRIPT), "--root", str(root)]
+        subprocess.Popen([*command, "board", "--browser"], creationflags=NEW_CONSOLE)
+    return {"window": windows, "own_window": own_window(root, windows)}
+
+
+def serve(root: Path, port: int = 0, browser: bool = False) -> None:
+    """Say where the board is, then serve until interrupted.
+
+    One JSON line for Claude; with browser, words for a person, and the page opens.
+    """
+    app = config.load(root)
     server = BoardServer(root, port)
-    print(json.dumps({"url": server.url, "own_window": own_window(root)}), flush=True)
+    if browser:
+        print(WINDOW_TEXT.format(app=app.name, url=server.url), flush=True)
+        webbrowser.open(server.url)
+    else:
+        print(json.dumps({"url": server.url, "own_window": own_window(root)}), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

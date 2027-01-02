@@ -224,9 +224,10 @@ the job and the whole line.
 When several jobs exist, the page shows the unfinished one that changed last;
 `/factory:status` lists them all. The page ends at "Done": merging happens on GitHub.
 
-Claude Code may stop the board after it has been idle for a while and the computer is
-short of memory. The job carries on without it. For a long job, run the board in a
-terminal of its own instead: `/factory:board` prints the command.
+On Windows the board runs in a window of its own; close it to stop the board. On macOS
+and Linux it runs in the background of the Claude Code session, which may stop it after it
+has been idle for a while and the computer is short of memory. For a long job there, run it
+in a terminal of its own: `/factory:board` prints the command. The job never needs the board.
 
 The board decides nothing: it reads the job files, and its buttons call the
 same code as `factoryctl resume`, `revise` and `abandon`. It listens on
