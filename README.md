@@ -29,7 +29,7 @@ claude plugin install factory@software-factory
 
 Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
 `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`,
-`/factory:board`, `/factory:azure`. Install the `egm` plugin as well.
+`/factory:board`, `/factory:azure`, `/factory:guide`. Install the `egm` plugin as well.
 
 To get a newer version later, run these two, then start a new session:
 
@@ -40,8 +40,8 @@ claude plugin update factory@software-factory
 
 ## Use
 
-The picture shows every command you type, in order, and what the job does after
-step 7.
+`/factory:guide` opens [a page with these steps](#the-steps-on-a-page), ready to copy and tick.
+The picture shows every command you type, in order, and what the job does after step 7.
 
 ![From idea to pull request. Before the job, in a Claude Code session: 1, /egm:egm-brainstorm <idea> writes concepts_brief.md; 2, /egm:egm-draft writes the design doc; 3, /egm:egm-review <doc> and /egm:egm-resolve until no blocking findings are left; 4, /factory:spec <design doc> asks whether you have designs for the screens and writes spec.md with status: draft; 5, you set status: approved and commit (Claude can't write that line); 6, for a new app only, /factory:new inbox/<app>/<id>/spec.md creates the repo with docs/specs/<id>/. 7, /factory:run docs/specs/<id>/spec.md, in the app repo, starts the job at plan (a small fix starts at tests); the job stops for you to approve the plan; then tests, build:db, build:api, build:web, gate, review and finish, after which factoryctl publish pushes the branch and opens the pull request; 8, you review and merge it. Comments or a failed check on it: /factory:run <id> again takes the job back through the fix stages. After fixes or a person, finish also runs retro. When a check or scan fails at the gate, or a reviewer fails, the job goes to fix (first to fix-tests if a test is at fault) and back through the gate. The job stops for you when an agent replies BLOCKED or its work is refused twice, when the gate fails the same way twice or 5 times, when reviews still fail after 3 rounds, when a feature's plan is ready for approval, when the code changes the database, the public API or dependencies unannounced, or when the spec changes after approval; answer with /factory:resume <id> <answer>, then /factory:run <id>. /factory:status lists the jobs at any time.](docs/diagrams/job-flow.svg)
 
@@ -87,6 +87,12 @@ see [Small fixes](#small-fixes).
 8. **Review and merge the PR.** Check everything under "Needs a person before merge".
    To have the factory deal with your comments or a failed check, run
    `/factory:run <id>` again: see [After the pull request opens](#after-the-pull-request-opens).
+
+### The app's README
+
+A new app's README starts with the goal from its first spec. After each merge, GitHub updates
+its list of features and a diagram of its pages, API and tables from the code. Jobs never
+touch those parts, so several pull requests can be open at once.
 
 ### Deploying to Azure
 
@@ -202,9 +208,29 @@ again. It pushes the result and adds a "Follow-up" section to the pull request.
 - For a failed GitHub Actions check, the agent gets the end of the log, up to its last
   error, and the path of the rest. For other checks it gets only their summary.
 
+### The steps on a page
+
+`/factory:guide`, in this repo or in an app's repo, opens a page with a table of every step:
+where to run it, its command with a "Copy" button, whether it is optional, what it is for and
+what you get. Tick a step when it worked, or skip an optional one, and the command of the next
+step appears; "Show anyway" shows one before its turn.
+
+- **It runs nothing.** You copy each command and run it yourself.
+- **It ticks what the files prove**: that a spec exists and is approved, that the app exists,
+  that its job started and finished. It does not look at GitHub or Azure; you tick those.
+- **"Working on" chooses the list**: a spec, or a fresh start. In this repo that is a new app, in
+  an app's repo a new feature or a small fix. The page finds a new app in the folder beside
+  this repo, where `/factory:new` puts it.
+- **Not on Azure?** When the spec says `azure: later`, the Azure steps are folded away until
+  you ask for them.
+- **The [live board](#live-board) is the second tab**, and draws nothing while you look at the steps.
+
+Your ticks are kept in `.factory/guide.json`, which is not committed. The steps themselves are in
+`plugin/templates/steps.json`, which `/factory:new` also uses to say what comes next.
+
 ### Live board
 
-`/factory:board` in the app repo starts a page that shows the factory's current job as
+`/factory:board` in the app repo opens the same page on its second tab, which shows the factory's current job as
 it rides a robot line through a 3D hall. It shows five things:
 
 - the job's name;
@@ -291,7 +317,7 @@ or `max`.
 | Where | Model | Why |
 |-------|-------|-----|
 | `/factory:run`, `/factory:new`, `/factory:azure` | sonnet | they relay; `factoryctl` makes every decision |
-| `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`, `/factory:board` | haiku | they run one command |
+| `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`, `/factory:board`, `/factory:guide` | haiku | they run one command |
 | `/factory:spec` | your session's | it writes the spec; mistakes there cost the most |
 | `planner`, `security-reviewer` | opus | one plan per job; security misses are the expensive ones |
 | `test-writer`, `builder`, `code-reviewer`, `ui-reviewer` | sonnet | the checks and the gate catch what they miss |

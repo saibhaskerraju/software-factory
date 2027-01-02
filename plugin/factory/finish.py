@@ -86,7 +86,7 @@ def pr_body(root: Path, job: dict) -> str:
     """Markdown for the pull request, in the order of the app's pull request template."""
     lines = [
         "## Why",
-        _goal(root, job),
+        spec_mod.goal(root / job["spec"]),
         "",
         "## What changed",
         *_commits(root, job),
@@ -122,12 +122,6 @@ def pr_body(root: Path, job: dict) -> str:
     lines += ["", "## Run", *runs.markdown(runs.build(root, {**job, "status": "done"}))]
     lines += ["", f"Files changed: {len(git.changed_files(root, job['base']))}"]
     return "\n".join(lines) + "\n"
-
-
-def _goal(root: Path, job: dict) -> str:
-    """The spec's own words for why this exists."""
-    _, body = spec_mod.parse_front_matter((root / job["spec"]).read_text(encoding="utf-8"))
-    return spec_mod.COMMENT.sub("", spec_mod.sections(body).get("Goal", "")).strip()
 
 
 def _commits(root: Path, job: dict) -> list[str]:

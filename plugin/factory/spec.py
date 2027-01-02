@@ -69,6 +69,12 @@ def _parse_value(value: str) -> str | list[str]:
     return value.strip("'\"")
 
 
+def goal(path: Path) -> str:
+    """The spec's own words for why this exists, without its comments."""
+    _, body = parse_front_matter(path.read_text(encoding="utf-8"))
+    return COMMENT.sub("", sections(body).get("Goal", "")).strip()
+
+
 def sections(body: str) -> dict[str, str]:
     """Map each ``## heading`` to the text under it."""
     found: dict[str, str] = {}
