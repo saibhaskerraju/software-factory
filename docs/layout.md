@@ -8,7 +8,7 @@
 | `plugin/factoryctl.py`, `plugin/guard.py`, `plugin/usage.py` | Entry points for the skills and the hooks |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
-| `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board` |
+| `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board`, `azure` |
 | `plugin/board/` | The live board's page: `board.js` shows the job and sends answers, `hall.js` is the robot line, `kit.js` its parts, `view.js` draws it with `three.min.js` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups; SubagentStop usage of the factory's agents |
 | `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn, shadcn/ui) |
@@ -44,6 +44,7 @@ In `plugin/factory/`:
 | `screens` | where a spec's screen designs are, and the pictures themselves |
 | `spec_store` | files spec drafts |
 | `new` | creates an app from the template |
+| `azure` | whether an app can go on Azure, and what is in the way |
 | `config` | the app's settings in `factory.json` |
 | `lessons` | lessons for later briefs |
 | `guard` | decides on each edit, read, command and lookup |

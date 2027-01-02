@@ -3,6 +3,7 @@ id: 0001-short-name
 title: One line saying what this delivers
 app: my-app
 abbr: myap
+azure: later
 type: feature
 status: draft
 layers: [db, api, web]
@@ -17,6 +18,9 @@ How to fill this in
 - abbr: the app's abbreviation, 4 to 6 lowercase letters. New apps only. It starts
   every name in Azure (invp-dev) and Application Insights (invp.backend), and Azure
   cannot rename resources, so choose it well.
+- azure: yes to put the app on Azure once it is created, or later. New apps only.
+  Nothing is created in Azure before a person runs `task azure:setup`, and the files
+  for it are in the app either way: `/factory:azure` helps with it at any time.
 - layers: what the app has. Any of db, api, web. Allowed shapes:
     [db]            database only (Flyway migrations, seed)
     [api]           API without a database

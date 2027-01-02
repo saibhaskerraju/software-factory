@@ -29,7 +29,7 @@ claude plugin install factory@software-factory
 
 Plugin commands are namespaced: `/factory:spec`, `/factory:new`, `/factory:run`,
 `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`,
-`/factory:board`. Install the `egm` plugin as well.
+`/factory:board`, `/factory:azure`. Install the `egm` plugin as well.
 
 To get a newer version later, run these two, then start a new session:
 
@@ -59,7 +59,8 @@ see [Small fixes](#small-fixes).
 3. **Review it**: `/egm:egm-review <design doc>`, then `/egm:egm-resolve`. Repeat
    until no blocking findings are left.
 4. **Make the factory spec**: run `/factory:spec <design doc>`. It asks only for
-   what the design does not state (app name, abbreviation, layers, type, quality needs), writes
+   what the design does not state (app name, abbreviation, whether it goes on
+   [Azure](#deploying-to-azure) now or later, layers, type, quality needs), writes
    the spec in the factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
    app), and moves the EGM files into an `egm/` folder beside it. For an app with
@@ -89,7 +90,13 @@ see [Small fixes](#small-fixes).
 
 ### Deploying to Azure
 
-Every app brings its own pipeline and Azure files from the template. One step is manual:
+`/factory:spec` asks whether a new app goes on Azure: **Yes** or **Not now**. Either way the
+app gets the pipeline and the Azure files from the template, CI tests it and its images go to
+GHCR, and nothing is created in Azure or costs money there. So "not now" can change at any time:
+`/factory:azure`, in a session in the app repo, checks that the app is ready and gives you
+the command.
+
+One step is manual:
 **you** run `task azure:setup` in the app repo, in your own terminal, once per app. The
 factory never runs it, and the guard refuses it to every agent, because it uses your Azure and
 GitHub sign-ins, needs the Owner role on the subscription and creates resources that cost money.
@@ -102,7 +109,9 @@ GitHub sign-ins, needs the Owner role on the subscription and creates resources 
 - **Names**: everything starts with the `abbr` of the app's first spec, 4 to 6 letters:
   `invp-dev` in Azure, `invp.backend` in Application Insights. It cannot change later.
 - **Private apps** cannot deploy as the template stands: Azure pulls the images without
-  signing in, so they must be public.
+  signing in, so they must be public. `/factory:new` refuses `--private` with `azure: yes`.
+- **Removing it**: `task azure:teardown`, also yours to run, deletes everything again, with
+  the data.
 
 Agents may change the rest of `infra/`, for example for a new setting, and the pull request
 flags it for you. `infra/setup/` is locked. The app's `infra/README.md` has the details.
@@ -280,7 +289,7 @@ or `max`.
 
 | Where | Model | Why |
 |-------|-------|-----|
-| `/factory:run`, `/factory:new` | sonnet | they relay; `factoryctl` makes every decision |
+| `/factory:run`, `/factory:new`, `/factory:azure` | sonnet | they relay; `factoryctl` makes every decision |
 | `/factory:status`, `/factory:runs`, `/factory:resume`, `/factory:revise`, `/factory:board` | haiku | they run one command |
 | `/factory:spec` | your session's | it writes the spec; mistakes there cost the most |
 | `planner`, `security-reviewer` | opus | one plan per job; security misses are the expensive ones |

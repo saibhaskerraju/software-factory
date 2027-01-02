@@ -11,6 +11,7 @@ id: 0001-todo-list
 title: Todo list
 app: todo
 abbr: todo
+azure: yes
 status: approved
 layers: [{layers}]
 ---

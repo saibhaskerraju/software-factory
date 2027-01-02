@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TypeGuard
 
 from factory import (
+    azure,
     board,
     config,
     finish,
@@ -60,6 +61,7 @@ def _parser() -> argparse.ArgumentParser:
         cmd.add_argument("job")
         cmd.add_argument("text")
     sub.add_parser("status")
+    sub.add_parser("azure")
     sub.add_parser("runs").add_argument("job", nargs="?")
     sub.add_parser("board").add_argument("--port", type=int, default=0)
     wait = sub.add_parser("wait")
@@ -167,6 +169,7 @@ def dispatch(args: argparse.Namespace) -> object:
         "reapprove": lambda: job.reapprove(root, args.job),
         "show": lambda: job.load(root, args.job),
         "status": lambda: _status(root),
+        "azure": lambda: azure.status(root),
         "runs": lambda: runs.load(root, args.job) if args.job else runs.compare(root),
         "board": lambda: board.serve(root, args.port),
         "wait": lambda: job.wait_for_person(root, args.job, args.minutes * 60),
@@ -177,6 +180,7 @@ def dispatch(args: argparse.Namespace) -> object:
                 )
             ),
             "visibility": "private" if args.private else "public",
+            "azure": spec.load(args.spec).azure,
         },
         "lesson": lambda: _lesson(root, args),
     }
