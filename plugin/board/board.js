@@ -1,285 +1,351 @@
 "use strict";
-// The live board: crates move along the factory floor as job files change.
-// Everything here only shows state; the buttons ask factoryctl's job functions.
+// The live board: shows the factory's current job and sends your answers to it.
+// The factory decides every step; this page only draws what /api/events says.
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const token = new URLSearchParams(location.search).get("token") || "";
-const query = "?token=" + encodeURIComponent(token);
 const $ = (id) => document.getElementById(id);
-const where = new Map();   // job id -> the place its crate is at or walking to
-const walks = new Map();   // job id -> timer of the crate's next step
-const RECENT_MS = 120000;  // an activity bubble shows for two minutes
-const STEP_MS = 600;
-const DONE = {
-  resume: (id) => `Answer recorded. If /factory:run is waiting it carries on; otherwise run /factory:run ${id}.`,
-  revise: () => "Plan sent back. The planner makes your changes, then you read it again.",
-  note: () => "Note recorded. The next agent's brief will include it.",
-  abandon: () => "Job abandoned. Its branch and commits stay as they are.",
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ASKS = {
+  plan: { title: "Read the plan, then decide", label: "Notes, or what to change", yes: "Approve" },
+  change: { title: "Approve this change?", label: "Notes for the next agent", yes: "Approve" },
+  answer: { title: "The job needs your answer", label: "Your answer", yes: "Send answer" },
 };
-let layout = null;
-let live = null;
-let under = null;
-let over = null;
-let jobs = [];
-let selected = null;
+// What an empty box means. An answer and a plan sent back need words.
+const DEFAULTS = { resume: "Approved on the board.", abandon: "Abandoned on the board." };
+const DONE = {
+  resume: (id) =>
+    `Sent. If /factory:run is waiting it carries on; otherwise run /factory:run ${id}.`,
+  revise: () => "Sent back. The planner changes the plan, then you read it again.",
+  abandon: () => "Abandoned. The job's branch and commits stay as they are.",
+};
+const IDLE = { title: "", status: "", at: "", layers: [], reviewers: [], criteria: 0, steps: [] };
+const BESIDE = {
+  fix: [-0.15, 12.5],
+  review: [0.3, 17],
+  gate: [0.85, 12.5],
+  approve: [-0.5, 12.5],
+  done: [-0.5, 13.5],
+};
 
-function svg(tag, attrs) {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  return node;
+let job = null;
+let view = null;
+let hall = null;
+let built = "";
+let following = true;
+let turned = false; // the person moved the view
+let fresh = true; // something was drawn anew
+let gliding = false; // the view itself is moving
+let asked = "";
+let saying = 0; // timer that takes the last confirmation away
+
+// ------------------------------------------------------------------ the panel
+
+const show = (id, words) => {
+  $(id).hidden = !words;
+  if ($(id).textContent !== words) $(id).textContent = words;
+};
+const kind = (who) => ({ you: "you", "factory code": "code" })[who] || "agent";
+const nowAt = () => job.steps.find((step) => step.id === job.at);
+
+function nowLine() {
+  if (job.status === "done")
+    return "Done. Once the run has opened the pull request, review and merge it on GitHub.";
+  const step = nowAt();
+  if (job.status === "abandoned") return `Abandoned at: ${step.name}.`;
+  return job.question ? `${step.name}: waiting for you` : `${step.name}: ${step.who}`;
 }
 
-function current() {
-  return jobs.find((job) => job.id === selected) || null;
+function render(state) {
+  job = state.job;
+  document.title = `${job?.question ? "Waiting for you: " : ""}${state.app} factory`;
+  $("steps").hidden = !job;
+  $("follow").hidden = !job || !view;
+  $("title").textContent = job ? job.title : "No job yet";
+  show("now", job ? nowLine() : "Start one with /factory:run docs/specs/<id>/spec.md");
+  const { failures, limit } = job ? job.gate : { failures: 0 };
+  show("failures", failures ? `Gate failures: ${failures} of ${limit}` : "");
+  renderAsk();
+  if (job) renderSteps();
+  if (view) renderHall();
 }
 
-async function start() {
-  const [floor, places] = await Promise.all([
-    fetch("floor.svg" + query).then((r) => r.text()),
-    fetch("api/layout" + query).then((r) => r.json()),
-  ]);
-  layout = places;
-  $("floor").innerHTML = floor; // the server's own drawing, never job text
-  live = $("floor").querySelector("#live");
-  under = $("floor").querySelector("#under");
-  over = $("floor").querySelector("#over");
-  const events = new EventSource("api/events" + query);
-  events.onopen = () => setLink(true);
-  events.onerror = () => setLink(false); // EventSource reconnects by itself
-  events.onmessage = (message) => render(JSON.parse(message.data));
-  setInterval(() => jobs.length && render({ app: $("app").textContent, jobs }), 30000);
+function renderAsk() {
+  const question = job?.question;
+  $("ask").hidden = !question;
+  const key = question ? JSON.stringify([job.id, question]) : "";
+  if (key === asked) return; // keep what the person is typing
+  asked = key;
+  if (!question) return;
+  show("said", "");
+  const ask = ASKS[question.kind];
+  $("question").textContent = ask.title;
+  $("reason").textContent = question.text.charAt(0).toUpperCase() + question.text.slice(1);
+  $("answer-label").textContent = ask.label;
+  $("resume").textContent = ask.yes;
+  $("revise").hidden = question.kind !== "plan";
+  $("answer").value = "";
+  show("refused", "");
 }
 
-function setLink(on) {
-  $("link").textContent = on ? "live" : "reconnecting…";
-  $("link").classList.toggle("live", on);
-}
-
-function render(data) {
-  jobs = data.jobs;
-  $("app").textContent = data.app;
-  if (!current()) selected = jobs.length ? jobs[0].id : null;
-  renderList();
-  renderFloor();
-  renderDetail();
-}
-
-// ------------------------------------------------------------------ floor
-
-function placeOf(job) {
-  if (job.status === "done") return "done";
-  return layout.places[job.stage] ? job.stage : "spec";
-}
-
-function pathTo(from, to) {
-  const route = layout.route;
-  const a = route.indexOf(from);
-  const b = route.indexOf(to);
-  return a >= 0 && b > a ? route.slice(a + 1, b + 1) : [to];
-}
-
-function makeCrate(job) {
-  const crate = svg("g", { class: "crate", "data-job": job.id, tabindex: "0" });
-  crate.append(svg("ellipse", { class: "ring", cx: 0, cy: -10, rx: 28, ry: 17 }));
-  for (const face of layout.crate) {
-    const points = face.points.map((p) => p.join(",")).join(" ");
-    crate.append(svg("polygon", { points, fill: face.fill, stroke: "#0f172a", "stroke-opacity": 0.3 }));
-  }
-  const label = svg("text", { x: 0, y: -36, "text-anchor": "middle" });
-  label.textContent = job.id.split("-")[0];
-  crate.append(label);
-  crate.addEventListener("click", () => select(job.id));
-  const [x, y] = layout.places.spec;
-  crate.style.transform = `translate(${x}px, ${y}px)`;
-  where.set(job.id, "spec");
-  return crate;
-}
-
-function walk(job, crate) {
-  const target = placeOf(job);
-  const from = where.get(job.id);
-  if (target === from) return;
-  where.set(job.id, target);
-  clearTimeout(walks.get(job.id));
-  const steps = pathTo(from, target);
-  const step = (i) => {
-    const [x, y] = layout.places[steps[i]];
-    crate.style.transform = `translate(${x}px, ${y}px)`;
-    if (i + 1 < steps.length) walks.set(job.id, setTimeout(() => step(i + 1), STEP_MS));
-  };
-  step(0);
-}
-
-function renderFloor() {
-  const ids = new Set(jobs.map((job) => job.id));
-  for (const crate of live.querySelectorAll(".crate")) {
-    if (!ids.has(crate.dataset.job)) crate.remove();
-  }
-  for (const node of live.querySelectorAll(".fx")) node.remove();
-  under.replaceChildren();
-  over.replaceChildren();
-  for (const job of jobs) {
-    let crate = live.querySelector(`[data-job="${CSS.escape(job.id)}"]`);
-    if (!crate) live.append((crate = makeCrate(job)));
-    crate.setAttribute("class", `crate ${job.status}${job.id === selected ? " selected" : ""}`);
-    walk(job, crate);
-  }
-  const job = current();
-  if (job) effects(job);
-}
-
-function effects(job) {
-  const [x, y] = layout.places[placeOf(job)];
-  if (job.status === "running") {
-    under.append(svg("ellipse", { class: "halo", cx: x, cy: y, rx: 52, ry: 30 }));
-  }
-  if (job.status === "blocked") {
-    const [bx, by] = layout.places.you;
-    over.append(svg("circle", { class: "beacon", cx: bx, cy: by - 18, r: 10 }));
-  }
-  lamps(job);
-  const last = job.activity[job.activity.length - 1];
-  if (last && Date.now() - Date.parse(last.at) < RECENT_MS && job.status === "running") {
-    const [ax, ay] = last.denied ? layout.places.guard : [x, y];
-    const words = `${last.agent} · ${last.tool} ${shorten(last.target, 44)}`;
-    over.append(bubble(ax, ay, last.denied ? `guard denied ${last.agent}` : words, !!last.denied));
-  }
-}
-
-function lamps(job) {
-  const atGate = job.stage === "gate" && job.status === "running";
-  const lastGate = [...job.events].reverse().find((e) => e.event.startsWith("gate-"));
-  for (const name of ["fail", "pass"]) {
-    const [x, y] = layout.lamps[name];
-    let kind = null;
-    if (atGate) kind = "lamp-blink";
-    else if (lastGate && lastGate.event === `gate-${name === "fail" ? "failed" : "passed"}`) kind = `lamp-${name}`;
-    if (kind) live.append(svg("circle", { class: `${kind} fx`, cx: x, cy: y, r: 7 }));
-  }
-}
-
-function bubble(x, y, words, denied) {
-  const width = words.length * 7.3 + 20;
-  const group = svg("g", { class: `bubble${denied ? " denied" : ""}` });
-  group.append(svg("rect", { x: x - width / 2, y: y - 82, width, height: 26, rx: 7 }));
-  const line = svg("text", { x: x - width / 2 + 10, y: y - 64 });
-  line.textContent = words;
-  group.append(line);
-  return group;
-}
-
-function shorten(words, size) {
-  return words.length > size ? words.slice(0, size - 1) + "…" : words;
-}
-
-// ------------------------------------------------------------------ panel
-
-function select(id) {
-  selected = id;
-  $("said").textContent = "";
-  render({ app: $("app").textContent, jobs });
-}
-
-function since(at) {
-  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-function renderList() {
-  const list = $("jobs");
-  list.replaceChildren();
-  $("no-jobs").hidden = jobs.length > 0;
-  for (const job of jobs) {
+function renderSteps() {
+  const at = job.status === "done" ? job.steps.length : job.steps.indexOf(nowAt());
+  const items = job.steps.map((step, i) => {
     const item = document.createElement("li");
-    item.tabIndex = 0;
-    item.setAttribute("aria-selected", String(job.id === selected));
-    const title = document.createElement("strong");
-    title.textContent = job.title;
-    const pill = document.createElement("span");
-    pill.className = `pill ${job.status}`;
-    pill.textContent = job.status;
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.textContent = `${job.id} · ${job.stage} · started ${since(job.events[0].at)} ago`;
-    item.append(title, pill, meta);
-    item.addEventListener("click", () => select(job.id));
-    item.addEventListener("keydown", (e) => e.key === "Enter" && select(job.id));
-    list.append(item);
-  }
-}
-
-function nowLine(job) {
-  const entered = [...job.events].reverse().find((e) => e.event === "entered") || job.events[0];
-  const counts = `gate failures ${job.gate_failures}/${job.limits.gate} · review round ${job.review_round}/${job.limits.review}`;
-  if (job.status !== "running") return `${job.status} at ${job.stage} · ${counts}`;
-  return `Now: ${job.stage}, for ${since(entered.at)} · ${counts}`;
-}
-
-function fill(list, items, line) {
-  list.replaceChildren();
-  for (const item of items) {
-    const [at, words, bad] = line(item);
-    const row = document.createElement("li");
-    const time = document.createElement("time");
-    time.dateTime = at;
-    time.textContent = new Date(at).toLocaleTimeString();
-    const text = document.createElement("span");
-    text.textContent = words;
-    if (bad) text.className = "denied";
-    row.append(time, text);
-    list.append(row);
-  }
-}
-
-function renderDetail() {
-  const job = current();
-  $("detail").hidden = !job;
-  if (!job) return;
-  $("detail-title").textContent = `${job.id} · ${job.title}`;
-  $("now").textContent = nowLine(job);
-  const next = ["running", "blocked"].includes(job.status) ? job.queue : [];
-  $("next").replaceChildren(...next.map((stage) => Object.assign(document.createElement("li"), { textContent: stage })));
-  $("ask").hidden = job.status !== "blocked";
-  const planWaits = job.status === "blocked" && job.plan_review === "waiting";
-  $("revise").hidden = !planWaits;
-  const changeWaits = job.status === "blocked" && Boolean(job.change_review?.length);
-  $("resume").textContent = planWaits ? "Approve the plan" : changeWaits ? "Approve the change" : "Resume with this answer";
-  $("tell").hidden = job.status !== "running";
-  $("reason").textContent = job.blocked_reason || "";
-  fill($("activity"), job.activity.slice().reverse().slice(0, 30), (a) => [
-    a.at,
-    `${a.agent} · ${a.tool} ${a.target}${a.denied ? ` · denied: ${a.denied}` : ""}`,
-    Boolean(a.denied),
-  ]);
-  fill($("events"), job.events.slice().reverse(), (e) => [
-    e.at,
-    `${e.stage} · ${e.event}${e.detail ? `: ${e.detail}` : ""}`,
-    ["blocked", "gate-failed", "abandoned"].includes(e.event),
-  ]);
-  $("gate").hidden = !job.gate_log;
-  if (job.gate_log) {
-    $("gate-path").textContent = job.gate_log.path;
-    $("gate-lines").textContent = job.gate_log.lines.join("\n");
-  }
-}
-
-async function send(action, field) {
-  const job = current();
-  if (!job) return;
-  if (action === "abandon" && !confirm(`Abandon job ${job.id}? It stops for good.`)) return;
-  const response = await fetch(`api/jobs/${encodeURIComponent(job.id)}/${action}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Factory-Token": token },
-    body: JSON.stringify({ text: $(field).value }),
+    item.textContent = step.name;
+    item.className = kind(step.who);
+    if (i < at) item.classList.add("past");
+    if (i === at) item.setAttribute("aria-current", "step");
+    if (i === at && job.status === "running") item.classList.add("live");
+    return item;
   });
-  const result = await response.json();
-  $("said").textContent = result.error ? `Refused: ${result.error}` : DONE[action](job.id);
-  if (!result.error) $(field).value = "";
+  $("steps").replaceChildren(...items);
+  const here = items[Math.min(at, items.length - 1)];
+  $("steps").scrollLeft = here.offsetLeft - $("steps").clientWidth / 2;
 }
 
-$("resume").addEventListener("click", () => send("resume", "answer"));
-$("revise").addEventListener("click", () => send("revise", "answer"));
-$("abandon").addEventListener("click", () => send("abandon", "answer"));
-$("send-note").addEventListener("click", () => send("note", "note"));
-$("stop").addEventListener("click", () => send("abandon", "note"));
-start();
+async function send(action) {
+  const words = $("answer").value.trim();
+  const free = action === "abandon" || (action === "resume" && job.question.kind !== "answer");
+  if (!words && !free) {
+    show(
+      "refused",
+      action === "revise" ? "Write what to change first." : "Write your answer first.",
+    );
+    $("answer").focus();
+    return;
+  }
+  const id = job.id;
+  if (action === "abandon" && !confirm(`Abandon "${job.title}"? It stops for good.`)) return;
+  for (const button of document.querySelectorAll(".buttons button")) button.disabled = true;
+  const error = await post(
+    `api/jobs/${encodeURIComponent(id)}/${action}`,
+    words || DEFAULTS[action],
+  );
+  for (const button of document.querySelectorAll(".buttons button")) button.disabled = false;
+  show("refused", error);
+  if (error) return;
+  show("said", DONE[action](id));
+  clearTimeout(saying);
+  saying = setTimeout(() => show("said", ""), 20000);
+}
+
+// Sends one answer; returns why it was refused, or nothing.
+async function post(path, text) {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Factory-Token": token },
+      body: JSON.stringify({ text }),
+    });
+    return (await response.json()).error || "";
+  } catch {
+    return "Not sent: the board's server did not answer. Is it still running?";
+  }
+}
+
+// ------------------------------------------------------------------ the hall
+
+function renderHall() {
+  const shown = job || IDLE;
+  const key = JSON.stringify([shown.id, shown.title, shown.layers, shown.criteria]);
+  const jump = key !== built;
+  if (jump) {
+    built = key;
+    hall = new Hall(shown);
+    view.show(hall);
+    renderLabels();
+  }
+  if (job) hall.update(job, jump || calm);
+  for (const label of $("labels").children)
+    label.classList.toggle("now", spotOf(label.dataset.step) === hall.at && Boolean(job));
+  if (jump) glide(0, true);
+  wake();
+}
+
+// One name over each station of this job's way; the reviewers have one each.
+function renderLabels() {
+  const names = (job?.steps || [])
+    .filter((step) => !step.id.startsWith("fix"))
+    .flatMap((step) =>
+      step.id === "review" ? job.reviewers.map(reviewerLabel) : [stationLabel(step)],
+    );
+  if (job) names.push({ step: "fix", name: "Fix", who: "agent", at: [0, 0] });
+  if (job) names.push({ step: "done", name: "You merge", who: "you", at: [1.7, 0] });
+  const labels = names.map(({ step, name, who, at }) => {
+    const label = document.createElement("div");
+    label.dataset.step = step;
+    label.className = who;
+    label.append(Object.assign(document.createElement("span"), { textContent: name }));
+    label.place = V(SPOT[step][0] + at[0], step === "review" ? 3.9 : 4.5, SPOT[step][1] + at[1]);
+    return label;
+  });
+  $("labels").replaceChildren(...labels);
+}
+
+const stationLabel = (step) => ({
+  step: step.id,
+  name: step.name,
+  who: kind(step.who),
+  at: [0, 0],
+});
+const reviewerLabel = (id) => ({
+  step: "review",
+  name:
+    { "code-reviewer": "Code review", "security-reviewer": "Security review" }[id] || "UI review",
+  who: "agent",
+  at: { "code-reviewer": [-2.7, -2], "security-reviewer": [0, -2] }[id] || [2.7, -2],
+});
+
+function placeLabels() {
+  for (const label of $("labels").children) {
+    const [x, y, depth] = view.point(label.place);
+    const wanted = !following || label.classList.contains("now");
+    label.hidden = !wanted || depth >= 1;
+    label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+}
+
+// Where the view wants to be: beside the job, or back at the whole line.
+function aim() {
+  if (!following || !job) return turned ? null : view.home();
+  const [az, d] = BESIDE[hall.at] || [0.42, 12.5];
+  const narrow = Math.max(1, Math.min(1.9, (1.5 * view.ch) / view.cw));
+  return { az, el: 0.47, d: d * narrow, t: hall.job.position.clone().setY(1.75) };
+}
+
+function glide(dt, jump) {
+  const to = aim();
+  if (!to) return false;
+  const from = view.pose;
+  const gap =
+    Math.abs(from.az - to.az) +
+    Math.abs(from.el - to.el) +
+    Math.abs(from.d - to.d) * 0.05 +
+    from.t.distanceTo(to.t) * 0.1;
+  if (gap < 0.0015) return false;
+  const k = jump || calm ? 1 : 1 - Math.exp(-dt * 2.1);
+  view.pose = {
+    az: mix(from.az, to.az, k),
+    el: mix(from.el, to.el, k),
+    d: mix(from.d, to.d, k),
+    t: from.t.clone().lerp(to.t, k),
+  };
+  return true;
+}
+
+function animate(dt) {
+  const redraw = fresh;
+  fresh = false;
+  const moved = hall.tick(calm ? 0 : dt);
+  gliding = glide(dt);
+  return gliding || (moved && !calm) || redraw;
+}
+
+const wake = () => {
+  fresh = true;
+  view.wake();
+};
+
+function turn(change) {
+  if (!view?.d) return;
+  turned = true;
+  setFollowing(false);
+  view.pose = { ...view.pose, ...change(view.pose) };
+  wake();
+}
+const orbit = (x, y) =>
+  turn((p) => ({ az: p.az - x, el: Math.max(0.06, Math.min(1.35, p.el + y)) }));
+const zoom = (by) => turn((p) => ({ d: Math.max(6, Math.min(150, p.d * by)) }));
+
+function setFollowing(on) {
+  following = on;
+  $("follow").setAttribute("aria-pressed", on);
+}
+
+function startHall() {
+  try {
+    view = new View($("hall"));
+  } catch {
+    $("flat").hidden = false;
+    $("hall").hidden = true;
+    return;
+  }
+  const size = () => view.size(innerWidth, innerHeight);
+  view.animate = animate;
+  view.easy = () => !hall.travelling && !fresh && !gliding;
+  view.onframe = () => {
+    $("hall").classList.add("on");
+    placeLabels();
+  };
+  size();
+  addEventListener("resize", size);
+  $("hall").addEventListener("webglcontextrestored", () => location.reload());
+  listenToHands();
+}
+
+// Drag to turn, pinch or scroll to zoom, arrow keys for both hands off the mouse.
+function listenToHands() {
+  const canvas = $("hall");
+  const fingers = new Map();
+  let apart = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, e);
+    apart = 0;
+  });
+  for (const end of ["pointerup", "pointercancel"])
+    canvas.addEventListener(end, (e) => {
+      fingers.delete(e.pointerId);
+      apart = 0;
+    });
+  canvas.addEventListener("pointermove", (e) => {
+    const last = fingers.get(e.pointerId);
+    if (!last) return;
+    fingers.set(e.pointerId, e);
+    if (fingers.size === 1) {
+      orbit((e.clientX - last.clientX) * 0.006, (e.clientY - last.clientY) * 0.005);
+      return;
+    }
+    const [a, b] = [...fingers.values()];
+    const gap = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (apart) zoom(apart / gap);
+    apart = gap;
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0016));
+    },
+    { passive: false },
+  );
+  const keys = {
+    ArrowLeft: () => orbit(0.1, 0),
+    ArrowRight: () => orbit(-0.1, 0),
+    ArrowUp: () => orbit(0, 0.07),
+    ArrowDown: () => orbit(0, -0.07),
+    "+": () => zoom(0.9),
+    "=": () => zoom(0.9),
+    "-": () => zoom(1.1),
+  };
+  canvas.addEventListener("keydown", (e) => {
+    if (!keys[e.key]) return;
+    e.preventDefault();
+    keys[e.key]();
+  });
+}
+
+// ------------------------------------------------------------------ start
+
+for (const action of ["resume", "revise", "abandon"])
+  $(action).addEventListener("click", () => send(action));
+$("follow").addEventListener("click", () => {
+  setFollowing(!following);
+  turned = false;
+  wake();
+});
+startHall();
+const events = new EventSource(`api/events?token=${encodeURIComponent(token)}`);
+events.onopen = () => ($("link").hidden = true);
+events.onerror = () => ($("link").hidden = false); // EventSource reconnects by itself
+events.onmessage = (message) => render(JSON.parse(message.data));

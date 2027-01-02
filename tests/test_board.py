@@ -1,6 +1,7 @@
 """The live board shows job files and answers through the job module; it trusts only its URL."""
 
 import json
+import re
 import shlex
 import subprocess
 import threading
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from factory import board, floor, job, record
+from factory import board, config, job, routing
 
 SPEC = Path("docs/specs/0001-todo-list/spec.md")
 JOB = "0001-todo-list"
@@ -55,15 +56,95 @@ def _open(request: urllib.request.Request) -> tuple[int, bytes]:
         return error.code, error.read()
 
 
-def test_state_shows_each_job_with_its_limits_and_activity(app_repo: Path) -> None:
+def shown(root: Path, **changes: object) -> dict:
+    """What the board shows of the sample job with some of its fields changed."""
+    found = {**job.load(root, JOB), **changes}
+    return board.view(found, config.load(root))
+
+
+def test_state_shows_the_job_and_nothing_more(app_repo: Path) -> None:
     job.start(app_repo, app_repo / SPEC)
-    log = record.job_dir(app_repo, JOB) / "activity.jsonl"
-    log.write_text(json.dumps({"agent": "planner", "tool": "Read", "target": "x"}) + "\n")
-    shown = board.state(app_repo)
-    assert shown["app"] == "todo"
-    first = shown["jobs"][0]
-    assert (first["stage"], first["limits"]) == ("plan", {"gate": 3, "review": 2})
-    assert first["activity"][0]["agent"] == "planner" and first["gate_log"] is None
+    state = board.state(app_repo)
+    assert state["app"] == "todo"
+    first = state["job"]
+    assert (first["title"], first["at"], first["criteria"]) == ("Todo list", "plan", 2)
+    assert first["gate"] == {"failures": 0, "limit": 3} and first["question"] is None
+    assert set(first) == {
+        *("id", "title", "status", "layers", "reviewers"),
+        *("criteria", "at", "steps", "question", "gate"),
+    }
+
+
+def test_an_app_without_jobs_has_none_to_show(app_repo: Path) -> None:
+    assert board.state(app_repo) == {"app": "todo", "job": None}
+
+
+def test_a_feature_waits_for_approval_between_plan_and_tests(app_repo: Path) -> None:
+    job.start(app_repo, app_repo / SPEC)
+    steps = {step["id"]: step["who"] for step in shown(app_repo)["steps"]}
+    assert list(steps)[:3] == ["plan", "approve", "tests"]
+    assert (steps["plan"], steps["approve"], steps["gate"]) == (
+        "planner agent",
+        "you",
+        "factory code",
+    )
+    assert steps["review"] == "code-reviewer, security-reviewer, ui-reviewer"
+
+
+def test_a_small_fix_has_neither_plan_nor_approval(app_repo: Path) -> None:
+    job.start(app_repo, app_repo / SPEC)
+    assert shown(app_repo, type="fix")["steps"][0]["id"] == "tests"
+
+
+@pytest.mark.parametrize("stage", board.FIXES)
+def test_a_fix_is_a_step_only_while_it_lasts(app_repo: Path, stage: str) -> None:
+    job.start(app_repo, app_repo / SPEC)
+    assert stage not in [step["id"] for step in shown(app_repo)["steps"]]
+    ids = [step["id"] for step in shown(app_repo, stage=stage)["steps"]]
+    assert ids[ids.index("gate") + 1] == stage
+
+
+def test_every_stage_has_a_name_and_a_place_in_the_hall() -> None:
+    stages = {*routing.stages(routing.BUILD_ORDER), *board.FIXES, "approve"}
+    assert stages == set(board.STEP_NAMES)
+    places = (board.STATIC / "hall.js").read_text(encoding="utf-8").split("const ORDER")[0]
+    # Tests are fixed where code is.
+    assert all(stage in places for stage in stages - {"fix-tests"})
+
+
+def test_a_waiting_plan_is_a_question_without_terminal_commands(app_repo: Path) -> None:
+    started = job.start(app_repo, app_repo / SPEC)
+    job._wait_for_plan_approval(started, ["database"])
+    job.save(app_repo, started)
+    waiting = shown(app_repo)
+    assert waiting["at"] == "approve"
+    assert waiting["question"] == {
+        "kind": "plan",
+        "text": f"the plan is ready for you: read docs/plans/{JOB}.md. It changes: database.",
+    }
+    assert "Approve it with /factory:resume" in started["blocked_reason"]
+
+
+def test_a_change_and_an_open_question_are_told_apart(app_repo: Path) -> None:
+    started = job.start(app_repo, app_repo / SPEC)
+    job._wait_for_change_approval(started, ["dependencies"])
+    change = board.question(started)
+    assert change is not None and change["kind"] == "change"
+    assert change["text"].endswith(f"Read the diff from {started['base'][:12]}.")
+    asked = shown(app_repo, status="blocked", blocked_reason="which colour?")["question"]
+    assert asked == {"kind": "answer", "text": "which colour?"}
+
+
+def test_the_unfinished_job_that_changed_last_is_shown() -> None:
+    def made(name: str, status: str, at: str) -> dict:
+        return {"id": name, "status": status, "events": [{"at": at}]}
+
+    jobs = [made("old", "blocked", "1"), made("new", "running", "2"), made("last", "done", "3")]
+    for expected in ("new", "old", "last"):
+        found = board.current(jobs)
+        assert found is not None and found["id"] == expected
+        jobs.remove(found)
+    assert board.current(jobs) is None
 
 
 def test_version_changes_when_a_job_file_changes(app_repo: Path) -> None:
@@ -73,19 +154,18 @@ def test_version_changes_when_a_job_file_changes(app_repo: Path) -> None:
     assert board.version(app_repo) != before
 
 
-def test_every_place_a_job_can_be_is_on_the_floor() -> None:
-    layout = floor.anchors()
-    assert set(layout["route"]) <= set(layout["places"])
-    assert {"fix", "fix-tests", "done", "you", "guard"} <= set(layout["places"])
-    assert 'id="live"' in floor.factory_floor(live=True)
-    assert 'id="live"' not in floor.factory_floor()
-
-
 def test_the_page_needs_the_token(server: board.BoardServer) -> None:
     assert fetch(server, "/api/state")[0] == 403
     status, body = fetch(server, f"/api/state?token={server.token}")
-    assert status == 200 and json.loads(body)["jobs"][0]["id"] == JOB
-    assert fetch(server, "/board.js")[0] == 200
+    assert status == 200 and json.loads(body)["job"]["id"] == JOB
+    assert fetch(server, "/")[0] == 403
+
+
+def test_the_page_loads_only_files_the_board_serves(server: board.BoardServer) -> None:
+    page = fetch(server, f"/?token={server.token}")[1].decode()
+    used = re.findall(r'(?:src|href)="([^"]+)"', page)
+    assert sorted(f"/{name}" for name in used if name != "data:,") == sorted(board.PUBLIC)
+    assert all(fetch(server, path)[0] == 200 for path in board.PUBLIC)
 
 
 def test_another_host_name_is_refused(server: board.BoardServer) -> None:
@@ -94,10 +174,11 @@ def test_another_host_name_is_refused(server: board.BoardServer) -> None:
 
 
 def test_buttons_need_the_token_in_a_header(server: board.BoardServer) -> None:
-    assert post(server, f"/api/jobs/{JOB}/note?token={server.token}", "hi", "")[0] == 403
-    status, result = post(server, f"/api/jobs/{JOB}/note", "Use soft deletes.", server.token)
+    job.block(server.root, JOB, "which colour?")
+    assert post(server, f"/api/jobs/{JOB}/resume?token={server.token}", "blue", "")[0] == 403
+    status, result = post(server, f"/api/jobs/{JOB}/resume", "blue", server.token)
     assert status == 200 and result["id"] == JOB
-    assert job.load(server.root, JOB)["notes"][0]["text"] == "Use soft deletes."
+    assert job.load(server.root, JOB)["notes"][0]["text"] == "blue"
 
 
 def test_a_refused_button_says_why(server: board.BoardServer) -> None:
@@ -111,16 +192,6 @@ def test_waiting_returns_once_a_person_answers(app_repo: Path) -> None:
     answer = threading.Timer(0.3, job.resume, (app_repo, JOB, "blue"))
     answer.start()
     assert job.wait_for_person(app_repo, JOB, seconds=5, poll=0.05)["status"] == "running"
-
-
-def test_tail_reads_only_the_end_of_a_long_log(tmp_path: Path) -> None:
-    log = tmp_path / "check-1.log"
-    log.write_text("".join(f"line {n} {'x' * 100}\n" for n in range(5000)))
-    lines = board.tail(log)
-    assert len(lines) == board.TAIL
-    assert lines[-1].startswith("line 4999 ")
-    log.write_text("only\ntwo\n")
-    assert board.tail(log) == ["only", "two"]
 
 
 def test_own_window_command_starts_a_board(app_repo: Path) -> None:

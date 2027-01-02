@@ -1,8 +1,7 @@
-"""The factory floor: the README's hero picture and the live board's stage.
+"""The factory floor: the README's hero picture.
 
 Every stage, agent, model and limit is read from the plugin, not typed in.
-``docs/diagrams/draw.py`` writes it for the README; ``factoryctl board`` serves it
-with anchors where the live board puts each job.
+``docs/diagrams/draw.py`` writes it for the README.
 """
 
 import math
@@ -468,27 +467,21 @@ def canvas_size() -> tuple[float, float]:
     return x1 - x0 + 80, y1 + offset[1] + 30
 
 
-def factory_floor(live: bool = False) -> str:
-    """The hero picture: the job's line from approved spec to pull request.
-
-    live=True leaves out the painted crates and the title, and adds empty layers
-    where the board draws: #under the machines, #live under the labels, #over all.
-    """
+def factory_floor() -> str:
+    """The hero picture: the job's line from approved spec to pull request."""
     spots, offset = line_spots(), canvas_offset()
     boxes, plaques = side_parts(spots)
-    parts = boxes + belt(spots) + ([] if live else crates(spots))
+    parts = boxes + belt(spots) + crates(spots)
     for stage, spot in spots.items():
         parts += station_parts(stage, spot)
     body = draw_box(floor_box(), offset)
-    body += ['<g id="under"></g>'] if live else []
     body += floor_arrows(spots, offset)
     for box in sorted(parts, key=Box.depth):
         body += draw_box(box, offset)
     body += lamps(spots, offset) + wheels(spots, offset)
-    body += ['<g id="live"></g>'] if live else []
     for plaque in sorted(stage_plaques(spots) + plaques, key=lambda p: p.x + p.y):
         body += draw_plaque(plaque, offset)
-    body += ['<g id="over"></g>'] if live else title_block()
+    body += title_block()
     width, height = canvas_size()
     return svg(
         width,
@@ -513,76 +506,4 @@ def title_block() -> list[str]:
             fill=MUTED,
         ),
         *legend(40, 140),
-    ]
-
-
-# -------------------------------------------------------------------- live board
-
-
-def floor_points() -> dict[str, tuple[float, float, float]]:
-    """Where a job's crate sits for each stage and place, as floor points (x, y, z)."""
-    spots = line_spots()
-    gate, review, finish = spots["gate"], spots["review"], spots["finish"]
-    fix_x, front = (gate.x + review.x) / 2, ROW_GAP + 2.6
-    points = {
-        stage: (spot.x + (-1.4 if spot.y == 0 else 1.4), spot.y, 0.15)
-        for stage, spot in spots.items()
-    }
-    points |= {
-        "spec": (0.0, 0.0, 0.45),
-        "turn-back": (turn_x(), 0.0, 0.15),
-        "turn-front": (turn_x(), ROW_GAP, 0.15),
-        "fix-tests": (fix_x - 0.7, front + 0.6, 0.9),
-        "fix": (fix_x + 0.7, front + 0.6, 0.9),
-        "retro": (finish.x, front + 0.6, 0.8),
-        "done": (truck_x(spots) + 0.5, ROW_GAP, 1.6),
-        "you": (YOU_X, front + 0.8, 1.2),
-        "guard": (0.0, -4.0, 1.5),
-    }
-    return points
-
-
-def anchors() -> dict:
-    """Canvas positions for the board: each place, the crate's faces, the lamps."""
-    ox, oy = canvas_offset()
-    places = {
-        name: [round(px + ox, 1), round(py + oy, 1)]
-        for name, (px, py) in ((n, project(*p)) for n, p in floor_points().items())
-    }
-    gate = line_spots()["gate"]
-    lamp = {
-        name: [
-            round(c + o, 1)
-            for c, o in zip(project(gate.x + 0.3, gate.y + dy, 2.02), (ox, oy), strict=True)
-        ]
-        for name, dy in (("fail", -0.4), ("pass", 0.4))
-    }
-    return {
-        "size": canvas_size(),
-        "places": places,
-        "route": belt_route(),
-        "crate": crate_faces(),
-        "lamps": lamp,
-    }
-
-
-def belt_route() -> list[str]:
-    """The places a job passes in order, the belt's turn included."""
-    stages = routing.stages(LAYERS)
-    split = stages.index("gate")
-    return ["spec", *stages[:split], "turn-back", "turn-front", *stages[split:], "done"]
-
-
-def crate_faces() -> list[dict]:
-    """A crate's three faces around (0, 0), its base centre, for the board to move."""
-    half, height = 0.35, 0.55
-    x0, y0, x1, y1 = -half, -half, half, half
-    faces = [
-        ([(x0, y1, 0), (x1, y1, 0), (x1, y1, height), (x0, y1, height)], CRATE[1]),
-        ([(x1, y0, 0), (x1, y1, 0), (x1, y1, height), (x1, y0, height)], CRATE[2]),
-        ([(x0, y0, height), (x1, y0, height), (x1, y1, height), (x0, y1, height)], CRATE[0]),
-    ]
-    return [
-        {"points": [[round(c, 1) for c in project(*point)] for point in points], "fill": fill}
-        for points, fill in faces
     ]

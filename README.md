@@ -175,30 +175,36 @@ again. It pushes the result and adds a "Follow-up" section to the pull request.
 
 ### Live board
 
-`/factory:board` in the app repo starts a page that shows every job on the
-factory floor from the README picture, live:
+`/factory:board` in the app repo starts a page that shows the factory's current job as
+it rides a robot line through a 3D hall. It shows five things:
 
-- A job is a crate on the belt. It moves to the next station when `factoryctl`
-  moves the job, and goes to the fix bay when the gate or a review fails.
-- The station's agent shows its latest tool call ("builder · Edit
-  backend/app/todos.py"). When the guard refuses one, the guard shows it in red.
-- The gate's lights blink while checks run; the check's log streams in the
-  side panel.
-- The panel shows the job's stage, what comes next, the gate and review
-  counters against their limits, and every event.
-- A blocked job lights a beacon on your desk. Answer it in the panel: "Resume"
-  stores your answer for the next agent, and a `/factory:run` that is waiting
-  carries on by itself. "Abandon" stops the job for good. While a job runs,
-  "Send note" reaches the next agent's brief.
+- the job's name;
+- the step it is at, and who works it;
+- the steps it has passed and the ones to come;
+- the gate's failures against their limit, once there is one;
+- the question, when the job stops for you, with the buttons to answer it: "Approve" or
+  "Send answer", "Send back" for a plan, and "Abandon", which stops the job for good.
+  A `/factory:run` that is waiting carries on by itself.
+
+In the hall, each pair of posts on the tray is an acceptance criterion, and the gold,
+white and glass parts are the data, API and web layers. A robot holds its last part over
+the job until `factoryctl` says the step is done. A job that has to be fixed turns red
+and goes to the welding robot. Drag to look around; "Follow the job" switches between
+the job and the whole line.
+
+When several jobs exist, the page shows the unfinished one that changed last;
+`/factory:status` lists them all. The page ends at "Done": merging happens on GitHub.
 
 Claude Code may stop the board after it has been idle for a while and the computer is
 short of memory. The job carries on without it. For a long job, run the board in a
 terminal of its own instead: `/factory:board` prints the command.
 
 The board decides nothing: it reads the job files, and its buttons call the
-same code as `factoryctl resume`, `revise`, `note` and `abandon`. It listens on
+same code as `factoryctl resume`, `revise` and `abandon`. It listens on
 127.0.0.1 only, and every request needs the random token in the URL it prints.
-It is plain Python and one static page, with nothing to install. In a cloud
+It is plain Python and one static page, with nothing to install: the 3D library,
+[three.js](https://threejs.org) r128 (MIT), is in `plugin/board/`, and the page loads
+nothing from the internet. Without 3D in the browser, the five things still show. In a cloud
 session the page is on the cloud machine, not on your computer.
 
 ### Run records

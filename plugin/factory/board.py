@@ -1,8 +1,8 @@
-"""factoryctl board: watch this app's factory jobs live in a browser, and answer them.
+"""factoryctl board: watch this app's factory job live in a browser, and answer it.
 
 It listens on 127.0.0.1 only, behind a random token in the URL. It decides
 nothing: it reads the job files, and its buttons call the same job functions as
-`factoryctl resume`, `revise`, `note` and `abandon`.
+`factoryctl resume`, `revise` and `abandon`.
 """
 
 import hmac
@@ -17,96 +17,116 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, urlparse
 
-from factory import config, floor, record
+from factory import config, record, routing
 from factory import job as job_mod
 
 STATIC = Path(__file__).resolve().parent.parent / "board"
+HTML, CSS = "text/html; charset=utf-8", "text/css; charset=utf-8"
+SCRIPTS = ("three.min.js", "kit.js", "hall.js", "view.js", "board.js")
 FILES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/board.js": ("board.js", "text/javascript; charset=utf-8"),
-    "/board.css": ("board.css", "text/css; charset=utf-8"),
+    "/": ("index.html", HTML),
+    "/board.css": ("board.css", CSS),
+    **{f"/{name}": (name, "text/javascript; charset=utf-8") for name in SCRIPTS},
 }
 # The page's own code and style hold nothing about the app: no token needed.
-PUBLIC = ("/board.js", "/board.css")
-ACTIONS = {
-    "resume": job_mod.resume,
-    "revise": job_mod.revise,
-    "note": job_mod.note,
-    "abandon": job_mod.abandon,
+PUBLIC = tuple(path for path in FILES if path != "/")
+ACTIONS = {"resume": job_mod.resume, "revise": job_mod.revise, "abandon": job_mod.abandon}
+UNFINISHED = ("running", "blocked")
+FIXES = ("fix-tests", "fix")
+STEP_NAMES = {
+    "plan": "Plan",
+    "approve": "Your approval",
+    "tests": "Write tests",
+    "build:db": "Build data",
+    "build:api": "Build API",
+    "build:web": "Build web",
+    "gate": "The gate",
+    "fix-tests": "Fix the tests",
+    "fix": "Fix",
+    "review": "Review",
+    "finish": "Pack the job",
 }
-SHOWN = ("id", "title", "stage", "queue", "status", "blocked_reason", "gate_failures")
-SHOWN += ("review_round", "branch", "layers", "notes", "plan_review", "change_review")
-TAIL, TAIL_BYTES = 40, 64 * 1024
+# The stages no agent works.
+WORKERS = {"approve": "you", "gate": "factory code", "finish": "factory code"}
 POLL_SECONDS, HEARTBEAT_SECONDS = 0.5, 15.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 
-def tail(path: Path, count: int = TAIL) -> list[str]:
-    """The last lines of a text file, or none if it does not exist yet.
-
-    Reads only the file's end: a gate log grows to many megabytes while it is watched.
-    """
-    if not path.exists():
-        return []
-    with path.open("rb") as file:
-        start = max(0, file.seek(0, os.SEEK_END) - TAIL_BYTES)
-        file.seek(start)
-        lines = file.read().decode("utf-8", errors="replace").splitlines()
-    return lines[1 if start else 0 :][-count:]
+def at(job: dict) -> str:
+    """The step the job stands at; a plan that waits for a person has its own."""
+    waits = job["status"] == "blocked" and job.get("plan_review") == "waiting"
+    return "approve" if waits else job["stage"]
 
 
-def activity(root: Path, job_id: str) -> list[dict]:
-    """The job's latest tool calls, as the guard hook recorded them."""
-    found = []
-    for line in tail(record.job_dir(root, job_id) / "activity.jsonl"):
-        try:
-            found.append(json.loads(line))
-        except ValueError:
-            continue
-    return found
+def worker(step: str, reviewers: list[str]) -> str:
+    """Who works a step: you, factory code, or the agents by name."""
+    if step == "review":
+        return ", ".join(reviewers)
+    return WORKERS.get(step) or f"{routing.agent_for(step)} agent"
 
 
-def gate_log(root: Path, job: dict) -> dict | None:
-    """The end of the newest check log, while the job is at the gate."""
-    if job["stage"] != "gate":
+def steps(job: dict) -> list[dict]:
+    """The job's steps in order. A fix is shown only while the job is being fixed."""
+    path = routing.stages(tuple(job["layers"]), job.get("type", "feature"))
+    if "plan" in path:
+        path.insert(path.index("plan") + 1, "approve")
+    if job["stage"] in FIXES:
+        path.insert(path.index("gate") + 1, job["stage"])
+    return [
+        {"id": step, "name": STEP_NAMES[step], "who": worker(step, job["reviewers"])}
+        for step in path
+    ]
+
+
+def question(job: dict) -> dict | None:
+    """What a stopped job asks. An approval needs no words of its own; an answer does."""
+    if job["status"] != "blocked":
         return None
-    logs = sorted(
-        record.job_dir(root, job["id"]).glob("gate-*/check-*.log"),
-        key=lambda path: path.stat().st_mtime_ns,
-    )
-    if not logs:
-        return None
-    return {"path": logs[-1].relative_to(root).as_posix(), "lines": tail(logs[-1])}
+    if job.get("plan_review") == "waiting":
+        kind = "plan"
+    else:
+        kind = "change" if job.get("change_review") else "answer"
+    # The commands that follow are for a terminal; the page has buttons for them.
+    return {"kind": kind, "text": (job["blocked_reason"] or "").split(job_mod.HOW_TO_ANSWER)[0]}
 
 
-def view(root: Path, job: dict, app: config.AppConfig) -> dict:
-    """What the board shows of one job."""
+def view(job: dict, app: config.AppConfig) -> dict:
+    """What the board shows of a job, and nothing else."""
     return {
-        **{key: job.get(key) for key in SHOWN},
-        "limits": {"gate": app.max_gate_failures, "review": app.max_review_rounds},
-        "events": job["events"][-TAIL:],
-        "activity": activity(root, job["id"]),
-        "gate_log": gate_log(root, job),
+        **{key: job[key] for key in ("id", "title", "status", "layers", "reviewers")},
+        "criteria": len(job.get("criteria", [])),
+        "at": at(job),
+        "steps": steps(job),
+        "question": question(job),
+        "gate": {"failures": job["gate_failures"], "limit": app.max_gate_failures},
     }
 
 
+def current(jobs: list[dict]) -> dict | None:
+    """The job to show: the unfinished one that changed last, or else the last one."""
+    return max(
+        jobs,
+        key=lambda job: (job["status"] in UNFINISHED, job["events"][-1]["at"]),
+        default=None,
+    )
+
+
 def state(root: Path) -> dict:
-    """Every job in the app, newest first."""
+    """The app's name and its current job, if it has one."""
     app = config.load(root)
-    return {"app": app.name, "jobs": [view(root, job, app) for job in job_mod.list_jobs(root)]}
+    job = current(job_mod.list_jobs(root))
+    return {"app": app.name, "job": view(job, app) if job else None}
 
 
 def version(root: Path) -> tuple:
-    """Changes whenever a file the board shows changes."""
-    jobs = root / record.JOBS_DIR
+    """Changes whenever a job file changes."""
     found = []
-    for pattern in ("*/job.json", "*/activity.jsonl", "*/gate-*/check-*.log"):
-        for path in jobs.glob(pattern):
-            try:
-                info = path.stat()
-            except OSError:
-                continue
-            found.append((str(path), info.st_mtime_ns, info.st_size))
+    for path in (root / record.JOBS_DIR).glob("*/job.json"):
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        found.append((str(path), info.st_mtime_ns, info.st_size))
     return tuple(sorted(found))
 
 
@@ -137,7 +157,7 @@ class BoardServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    """GET: the page, the floor, state and the event stream. POST: the buttons."""
+    """GET: the page, state and the event stream. POST: the buttons."""
 
     @property
     def board(self) -> BoardServer:
@@ -152,10 +172,6 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in FILES:
             name, kind = FILES[url.path]
             self._send((STATIC / name).read_bytes(), kind)
-        elif url.path == "/floor.svg":
-            self._send(floor.factory_floor(live=True).encode(), "image/svg+xml")
-        elif url.path == "/api/layout":
-            self._json(floor.anchors())
         elif url.path == "/api/state":
             self._json(state(self.board.root))
         elif url.path == "/api/events":

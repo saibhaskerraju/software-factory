@@ -9,7 +9,7 @@
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
 | `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board` |
-| `plugin/board/` | The live board's page: `index.html`, `board.js`, `board.css` |
+| `plugin/board/` | The live board's page: `board.js` shows the job and sends answers, `hall.js` is the robot line, `kit.js` its parts, `view.js` draws it with `three.min.js` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups; SubagentStop usage of the factory's agents |
 | `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn, shadcn/ui) |
 | `plugin/templates/spec.md` | The spec template |
@@ -49,7 +49,7 @@ In `plugin/factory/`:
 | `guard` | decides on each edit, read, command and lookup |
 | `shell` | which files a shell command writes, for the guard |
 | `lookup` | what a documentation lookup may send |
-| `floor` | draws the factory floor, for the README and the board |
+| `floor` | draws the factory floor for the README |
 | `board` | the live board's server |
 | `record` | names of the job files |
 | `paths` | which paths belong to a layer, are tests or are locked |
