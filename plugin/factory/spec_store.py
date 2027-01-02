@@ -65,6 +65,8 @@ def save(root: Path, draft: Path, slug: str) -> dict:
     try:
         found = spec_mod.load_draft(target)
         _check_layers(root, found)
+        if folder.parts[0] == "inbox":
+            spec_mod.check_abbr(found)
         if found.type == "feature":
             spec_mod.check_quality_needs(target)
             if "web" in found.layers:
@@ -92,6 +94,7 @@ def _summary(root: Path, found: spec_mod.Spec, target: Path) -> dict:
         "path": target.relative_to(root).as_posix(),
         "id": found.id,
         "app": found.app,
+        "abbr": found.abbr,
         "type": found.type,
         "layers": list(found.layers),
         "criteria": list(found.criteria),

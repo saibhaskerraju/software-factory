@@ -59,7 +59,7 @@ see [Small fixes](#small-fixes).
 3. **Review it**: `/egm:egm-review <design doc>`, then `/egm:egm-resolve`. Repeat
    until no blocking findings are left.
 4. **Make the factory spec**: run `/factory:spec <design doc>`. It asks only for
-   what the design does not state (app name, layers, type, quality needs), writes
+   what the design does not state (app name, abbreviation, layers, type, quality needs), writes
    the spec in the factory's format with numbered criteria AC1..ACn, files it as a draft in
    `inbox/<app>/<id>/spec.md` (new app) or `docs/specs/<id>/spec.md` (existing
    app), and moves the EGM files into an `egm/` folder beside it. For an app with
@@ -72,7 +72,7 @@ see [Small fixes](#small-fixes).
    `/factory:new inbox/<app>/<id>/spec.md`. It creates a public repo from the
    template, keeps only the spec's layers, commits the spec to `docs/specs/<id>/`
    and pushes. Anyone can read a public repo: add `--private` for confidential work,
-   which then is [not scanned with CodeQL](#codeql). For an existing app, skip this
+   which then is [not scanned with CodeQL](#codeql) and [cannot deploy](#deploying-to-azure). For an existing app, skip this
    step.
 7. **Build**: in a Claude Code session in the app repo, run
    `/factory:run docs/specs/<id>/spec.md`. It ends by pushing the branch and
@@ -86,6 +86,26 @@ see [Small fixes](#small-fixes).
 8. **Review and merge the PR.** Check everything under "Needs a person before merge".
    To have the factory deal with your comments or a failed check, run
    `/factory:run <id>` again: see [After the pull request opens](#after-the-pull-request-opens).
+
+### Deploying to Azure
+
+Every app brings its own pipeline and Azure files from the template. One step is manual:
+**you** run `task azure:setup` in the app repo, in your own terminal, once per app. The
+factory never runs it, and the guard refuses it to every agent, because it uses your Azure and
+GitHub sign-ins, needs the Owner role on the subscription and creates resources that cost money.
+
+- **When**: any time after `/factory:new`. Until then a merge pushes images to GHCR and
+  deploys nothing. Afterwards, every merge to `master` whose CI passes deploys by itself.
+- **Again**: when a pull request lists `rerun-azure-setup-after-merge` under "Needs a person
+  before merge". The pipeline deploys only the containers, so a change to the network, the
+  database or the identities reaches Azure only when you run the setup again.
+- **Names**: everything starts with the `abbr` of the app's first spec, 4 to 6 letters:
+  `invp-dev` in Azure, `invp.backend` in Application Insights. It cannot change later.
+- **Private apps** cannot deploy as the template stands: Azure pulls the images without
+  signing in, so they must be public.
+
+Agents may change the rest of `infra/`, for example for a new setting, and the pull request
+flags it for you. `infra/setup/` is locked. The app's `infra/README.md` has the details.
 
 ### Small fixes
 

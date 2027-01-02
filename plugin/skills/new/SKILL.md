@@ -13,11 +13,14 @@ allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Re
 
 1. Check the spec: `factoryctl check-spec <path from $ARGUMENTS>`. If it is refused,
    show the error and stop. Never edit the spec.
-2. Show the user the app name, the layers and the criteria count. The layers
+2. Show the user the app name, its abbreviation (`abbr`, which starts every name in
+   Azure and cannot change later), the layers and the criteria count. The layers
    decide what the template keeps (`db`, `api`, `web`); they cannot be added later
    by the factory. Say who will see it: the repo is public, so anyone can read
    the code, the spec and the history, unless the arguments have `--private`.
-   A private app is not scanned with CodeQL, whose free licence covers public code only.
+   A private app is not scanned with CodeQL, whose free licence covers public code only, and
+   it cannot deploy to Azure as the template stands: Azure pulls its images without signing in,
+   so they must be public.
 3. Owner: use `--owner` from the arguments, else `gh api user --jq .login`.
 4. Create it from the folder that should contain the app (the parent of the
    factory repo unless the user said otherwise):
@@ -27,4 +30,9 @@ allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Re
 5. Tell the user the new folder and the next steps:
    - open a Claude Code session in it,
    - run `task env:local && task verify` once to see the empty app green,
-   - run `/factory:run docs/specs/<id>/spec.md`.
+   - run `/factory:run docs/specs/<id>/spec.md`,
+   - to deploy to Azure: run `task azure:setup` themselves, in their own terminal, once per
+     app. It is manual: it asks for their Azure and GitHub sign-ins, needs the Owner role on
+     the subscription, and creates resources that cost money. Before it, a merge pushes
+     images to GHCR and deploys nothing; after it, every merge to `master` deploys.
+     `infra/README.md` in the app has the details. Never run it, or offer to.

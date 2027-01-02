@@ -184,6 +184,45 @@ def test_shell_writes_obey_the_same_rules(
     assert (guard.decide(shell(app_repo, command, agent)) is not None) is denied
 
 
+@pytest.mark.parametrize("agent", [None, "factory:builder"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "task azure:setup",
+        "task azure:setup LOCATION=northeurope",
+        "task azure:logout",
+        "cd infra && SUBSCRIPTION=x task --yes azure:setup",
+        "yes | timeout 60 task azure:setup",
+        "echo ok\n/usr/local/bin/task azure:setup",
+        "bash -c 'task azure:setup'",
+        "bash <<'EOF'\ntask azure:setup\nEOF",
+        "python3 -c \"import subprocess; subprocess.run(['task', 'azure:setup'])\"",
+        "echo 'unbalanced; task azure:setup",
+    ],
+)
+def test_nobody_but_a_person_runs_the_azure_tasks(
+    app_repo: Path, command: str, agent: str | None
+) -> None:
+    assert "manual" in (guard.decide(shell(app_repo, command, agent)) or "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "task verify",
+        "task infra:lint",
+        "task --list",
+        "grep -rn 'azure:setup' Taskfile.yml",
+        "git commit -m 'docs: when to run task azure:setup'",
+        "cat > docs/notes.md <<'EOF'\nrun task azure:setup\nEOF",
+    ],
+)
+def test_other_tasks_and_mentions_of_the_azure_tasks_are_allowed(
+    app_repo: Path, command: str
+) -> None:
+    assert guard.decide(shell(app_repo, command, "factory:builder")) is None
+
+
 def test_an_agent_may_not_approve_a_spec_through_the_shell(app_repo: Path) -> None:
     command = "sed -i 's/status: draft/status: approved/' docs/specs/0001-x/spec.md"
     assert "person's edit" in (guard.decide(shell(app_repo, command, "factory:builder")) or "")

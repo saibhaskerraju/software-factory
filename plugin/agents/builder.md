@@ -30,8 +30,8 @@ Rules:
   its rules before you write code. Never change `codeql/` or `compose.codeql.yml`, and
   do not run the scan yourself: the gate does, and gives you what it found. If a
   finding is wrong, reply `BLOCKED:` with the finding and the reason.
-- Never touch `docs/specs/`, `factory.json`, `azure-mcp/`, `.env.local` or the
-  telemetry files. Changes to CI, compose, Dockerfiles, Taskfile or `CLAUDE.md`
+- Never touch `docs/specs/`, `factory.json`, `azure-mcp/`, `infra/setup/`, `.env.local`
+  or the telemetry files. Never run `task azure:setup`: a person does. Changes to CI, `infra/`, compose, Dockerfiles, Taskfile or `CLAUDE.md`
   are flagged for a person: avoid them unless the plan requires it.
 - Migrations are forward-only Flyway files; never edit one that is committed. If Squawk
   refuses one, write it the way its message says. `-- squawk-ignore <rule>` is only for

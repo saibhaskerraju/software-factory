@@ -45,6 +45,7 @@ def create(
     screens.check(inbox_spec)
     if spec.type == "fix":
         raise NewAppError("a new app starts with a feature: set 'type: feature' in the spec")
+    spec_mod.check_abbr(spec)
     target = workdir / spec.app
     if target.exists():
         raise NewAppError(f"{target} exists; pick another folder or app name")
@@ -69,8 +70,8 @@ def _initialise(target: Path, spec: spec_mod.Spec) -> None:
     """Keep the spec's layers, refresh the API contract, and commit the result."""
     commit = git.head(target)
     layers = ",".join(spec.layers)
-    init = ["scripts/init.py", spec.app, "--layers", layers, "--template-commit", commit]
-    _run(target, sys.executable, *init)
+    init = ["scripts/init.py", spec.app, "--abbr", spec.abbr, "--layers", layers]
+    _run(target, sys.executable, *init, "--template-commit", commit)
     if "api" in spec.layers:
         _run(target, "task", "contract:update")
     git.run(target, "add", "-A")

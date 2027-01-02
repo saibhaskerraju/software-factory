@@ -21,6 +21,12 @@ def test_loads_an_approved_spec(tmp_path: Path) -> None:
     assert loaded.criteria == ("AC1", "AC2")
 
 
+def test_an_existing_app_needs_no_abbreviation(tmp_path: Path) -> None:
+    text = spec_text()
+    assert spec.load(write(tmp_path, text)).abbr == "todo"
+    assert spec.load(write(tmp_path, text.replace("abbr: todo\n", ""))).abbr == ""
+
+
 def test_layers_are_put_in_build_order(tmp_path: Path) -> None:
     assert spec.load(write(tmp_path, spec_text("web, api, db"))).layers == ("db", "api", "web")
 
@@ -31,6 +37,10 @@ def test_layers_are_put_in_build_order(tmp_path: Path) -> None:
         ({"status": "draft"}, "not approved"),
         ({"id": "todo"}, "'id'"),
         ({"app": "Todo App"}, "'app'"),
+        ({"abbr": "abc"}, "'abbr'"),
+        ({"abbr": "toolong"}, "'abbr'"),
+        ({"abbr": "To-Do"}, "'abbr'"),
+        ({"abbr": "[todo]"}, "'abbr'"),
     ],
 )
 def test_rejects_bad_front_matter(tmp_path: Path, changes: dict, message: str) -> None:

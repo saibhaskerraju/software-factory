@@ -1,15 +1,23 @@
 """Creating an app from the template, with gh replaced by a local clone."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from conftest import commit_file, git, spec_text
 from factory import new
+from factory.spec import SpecError
 
 INIT = """import json, sys
-name, layers = sys.argv[1], sys.argv[3].split(",")
-open("factory.json", "w").write(json.dumps({"name": name, "layers": layers, "specs": []}))
+options = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+manifest = {
+    "name": sys.argv[1],
+    "abbreviation": options["--abbr"],
+    "layers": options["--layers"].split(","),
+    "specs": [],
+}
+open("factory.json", "w").write(json.dumps(manifest))
 """
 
 
@@ -53,14 +61,15 @@ def test_creates_inits_and_commits_the_spec(tmp_path: Path, template: Path, monk
     monkeypatch.setattr(new, "_run", fake_gh(template, calls))
     inbox = tmp_path / "inbox/todo/0001-todo-list"
     inbox.mkdir(parents=True)
-    (inbox / "spec.md").write_text(spec_text("db, api"))
+    (inbox / "spec.md").write_text(spec_text("db, api", abbr="tdls"))
     (inbox / "egm").mkdir()
     (inbox / "egm/review.md").write_text("notes\n")
     workdir = tmp_path / "apps"
     workdir.mkdir()
     app = new.create(inbox / "spec.md", "someone", workdir)
     assert (app / "docs/specs/0001-todo-list/egm/review.md").exists()
-    assert '"layers": ["db", "api"]' in (app / "factory.json").read_text()
+    manifest = json.loads((app / "factory.json").read_text())
+    assert (manifest["abbreviation"], manifest["layers"]) == ("tdls", ["db", "api"])
     assert git(app, "status", "--porcelain") == ""
     assert "origin/main" in git(app, "branch", "-r")
     assert calls == [("--public",), ("task", "contract:update")]
@@ -83,6 +92,18 @@ def test_refuses_a_draft_spec(tmp_path: Path) -> None:
     path.write_text(spec_text(status="draft"))
     with pytest.raises(Exception, match="not approved"):
         new.create(path, "someone", tmp_path)
+
+
+def test_refuses_a_spec_without_an_abbreviation_before_creating_a_repo(
+    tmp_path: Path, template: Path, monkeypatch
+) -> None:
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(new, "_run", fake_gh(template, calls))
+    path = tmp_path / "spec.md"
+    path.write_text(spec_text().replace("abbr: todo\n", ""))
+    with pytest.raises(SpecError, match="a new app needs 'abbr'"):
+        new.create(path, "someone", tmp_path)
+    assert calls == [] and not (tmp_path / "todo").exists()
 
 
 def test_refuses_to_start_an_app_with_a_fix(tmp_path: Path) -> None:
