@@ -2,6 +2,7 @@
 id: 0001-short-name
 title: One line saying what this delivers
 app: my-app
+abbr: myap
 type: feature
 status: draft
 layers: [db, api, web]
@@ -13,6 +14,9 @@ template: saibhaskerraju/fullstack
 How to fill this in
 - id: 4-digit sequence + slug. Unique within the app. Never reuse an id.
 - app: the app repository name (a-z, 0-9, '-').
+- abbr: the app's abbreviation, 4 to 6 lowercase letters. New apps only. It starts
+  every name in Azure (invp-dev) and Application Insights (invp.backend), and Azure
+  cannot rename resources, so choose it well.
 - layers: what the app has. Any of db, api, web. Allowed shapes:
     [db]            database only (Flyway migrations, seed)
     [api]           API without a database

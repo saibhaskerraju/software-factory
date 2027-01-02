@@ -29,6 +29,9 @@ own choice: ask, or put it under "Open questions". You never approve a spec.
 Ask the user, one short message, only for what the design doc does not state:
 
 - **app**: the repository name (a-z, 0-9, '-'). Existing app: from factory.json.
+- **abbr** (a new app only): the app's abbreviation, 4 to 6 lowercase letters. It starts
+  every name in Azure and Application Insights and cannot change later. Suggest one from
+  the app name (`invoice-portal` → `invp`) and let the user confirm.
 - **layers**: which of `db`, `api`, `web`. Suggest them from the design (tables →
   db, endpoints → api, screens → web) and let the user confirm.
   `web` with `db` needs `api`.
@@ -69,7 +72,7 @@ Ask the user, one short message, only for what the design doc does not state:
 Get the draft path with `factoryctl spec-draft-path` and write the spec there,
 following the template exactly:
 
-- Front matter: `title`, `app`, `type`, `layers`, `screens` (with a web layer),
+- Front matter: `title`, `app`, `abbr` (a new app only), `type`, `layers`, `screens` (with a web layer),
   `template: saibhaskerraju/fullstack`.
   Leave out `id` and `status`; the factory sets them.
 - **Goal**, **User stories**: from the design doc.

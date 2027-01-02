@@ -58,6 +58,21 @@ def test_protected_paths() -> None:
     }
 
 
+def test_a_change_that_only_azure_setup_applies_says_so() -> None:
+    changed = [
+        "infra/foundation.bicepparam",
+        "infra/main.bicep",
+        "infra/modules/network.bicep",
+        "infra/apps.bicep",
+        "infra/setup/setup.py",
+    ]
+    assert [(f.severity, f.rule) for f in slop.scan("", changed, [])] == [
+        *[("flag", "rerun-azure-setup-after-merge")] * 3,
+        ("flag", "sensitive-path"),
+        ("block", "locked-path"),
+    ]
+
+
 def test_reapproved_spec_is_flagged_not_blocked() -> None:
     """A spec a person reapproved mid-job may change; a person still sees it."""
     changed = [

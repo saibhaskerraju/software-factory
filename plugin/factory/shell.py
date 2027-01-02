@@ -20,6 +20,7 @@ WRITE_SHAPED = re.compile(
 )
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
 INTERPRETERS = ("python", "python3", "sh", "bash", "zsh", "node", "ruby", "perl", "uv")
+TASK = ("task", "go-task", "task.exe")
 REDIRECTS = (">", ">>", ">|", "&>", "&>>")
 SEPARATORS = (";", "&&", "||", "|", "&", "(", ")", ";;")
 HARMLESS_TARGETS = ("/dev/null", "/dev/stdout", "/dev/stderr")
@@ -195,6 +196,35 @@ def heredoc_targets(feeder: str, body: str) -> list[tuple[str, bool]]:
     words = tokens(feeder) or []
     programs = {command_word(segment)[0] for segment in segments(words)}
     return coarse(body) if programs & set(INTERPRETERS) else []
+
+
+def runs_task(command: str, name: re.Pattern[str]) -> bool:
+    """True when a command runs a Taskfile task whose name matches, also through a wrapper."""
+    text, bodies = split_heredocs(command.replace("\\\n", " "))
+    words = tokens(unquoted_newlines_end_commands(text))
+    if words is None:
+        return _mentions_task(command, name)
+    if any(_segment_runs_task(segment, name) for segment in segments(words)):
+        return True
+    return any(
+        _mentions_task(body, name)
+        for feeder, body in bodies
+        if {command_word(part)[0] for part in segments(tokens(feeder) or [])} & set(INTERPRETERS)
+    )
+
+
+def _segment_runs_task(segment: list[str], name: re.Pattern[str]) -> bool:
+    """`task <name>`, `timeout 9 task <name>`, or code that an interpreter gets with -c."""
+    for index, word in enumerate(segment):
+        if word.rsplit("/", 1)[-1] in TASK and any(map(name.match, segment[index + 1 :])):
+            return True
+    code = {"-c", "-lc", "eval"} & set(segment)
+    return bool(code) and _mentions_task(" ".join(segment), name)
+
+
+def _mentions_task(text: str, name: re.Pattern[str]) -> bool:
+    words = re.split(r"[\s'\"(),;\[\]&|]+", text)
+    return bool(set(TASK) & set(words)) and any(map(name.match, words))
 
 
 def touched(command: str) -> list[tuple[str, bool]]:

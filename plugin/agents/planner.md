@@ -56,10 +56,15 @@ Rules:
 - Follow the template's conventions (Flyway migrations `V###__name.sql`, forward
   only; routers under `backend/app/routers`; RFC 9457 errors; `Page[T]` lists;
   `/api/v1`; client components only; the API client in `frontend/lib/api`).
-- Never plan changes to `docs/specs/`, `factory.json`, `azure-mcp/` or the telemetry files.
+- Never plan changes to `docs/specs/`, `factory.json`, `azure-mcp/`, `infra/setup/` or the
+  telemetry files.
 - "Needs approval" tells a person what they are agreeing to. Write exactly `none`
   where nothing changes. The factory compares it with the finished code, and an
   undeclared change stops the job.
+- A new required setting goes into `infra/` too, as the app's `CLAUDE.md` says. Never plan a
+  step that runs `task azure:setup`: a person runs it. If the plan changes
+  `infra/foundation.bicep`, `infra/main.bicep` or `infra/modules/`, say under "Risks and
+  questions" that a person must run it again after the merge.
 - A choice that is hard to reverse and that no record in `decision/` settles (a new
   library, a storage format, an outside service) gets a new record: the next free
   number, in the format of the others. Commit it with the plan. Never edit an

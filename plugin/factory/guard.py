@@ -33,6 +33,8 @@ APPROVAL_ANYWHERE = re.compile(r"status:\s*approved\b", re.IGNORECASE)
 DRAFT_STATUS = re.compile(r"^status:\s*draft\b", re.MULTILINE | re.IGNORECASE)
 # A spec, and what /factory:spec files beside it: EGM documents and reference images.
 SPEC_PARTS = re.compile(r"(docs/specs/[^/]+)/(?:spec\.md|(?:egm|screens)(?:/.*)?)")
+# `task azure:setup` and `task azure:logout`: a person's, with their own Azure sign-in.
+AZURE_TASK = re.compile(r"azure:")
 JOB_STATE = (".factory/jobs/*/job.json", ".factory/jobs/*/usage.jsonl")
 REVIEWERS = ("code-reviewer", "security-reviewer", "ui-reviewer")
 ONLY_WRITES = {
@@ -105,6 +107,12 @@ def approves_a_spec(event: dict, agent: str) -> bool:
         and Path(target).name == "spec.md"
         and APPROVAL.search(new_text(tool_input)) is not None
     )
+
+
+def runs_azure_setup(event: dict) -> bool:
+    """True when a command would run one of the template's azure: tasks."""
+    command = (event.get("tool_input") or {}).get("command") or ""
+    return event.get("tool_name") == "Bash" and shell.runs_task(command, AZURE_TASK)
 
 
 def is_draft_spec(root: Path, path: str) -> bool:
@@ -181,8 +189,8 @@ def reason_to_deny(path: str, agent: str, write: bool, draft_spec: bool = False)
         return None
     if paths.matches(path, paths.LOCKED_GLOBS) or paths.matches(path, JOB_STATE):
         return (
-            f"{path} is locked: specs, factory.json, job state, run records, telemetry and the "
-            "checks of the template's standards never change here"
+            f"{path} is locked: specs, factory.json, job state, run records, telemetry, the "
+            "Azure setup and the checks of the template's standards never change here"
         )
     if agent == "builder" and paths.is_test(path):
         return f"{path} is a test; builders never change tests. Report WRONG TEST if one is"
@@ -201,6 +209,11 @@ def decide(event: dict) -> str | None:
     root = app_root(cwd.resolve())
     if root is None:
         return None
+    if runs_azure_setup(event):
+        return (
+            "the azure: tasks are manual: they use a person's Azure sign-in and create resources "
+            "that cost money. Ask the user to run it in their own terminal"
+        )
     tool = event.get("tool_name", "")
     if lookup.is_lookup(tool):
         return lookup.reason_to_deny(tool, event.get("tool_input") or {})

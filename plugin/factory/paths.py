@@ -45,6 +45,8 @@ LOCKED_GLOBS = (
     "*.squawk.toml",
     "docs/specs/*",
     "docs/factory/runs/*",
+    # `task azure:setup`, which a person runs with Owner rights on a subscription.
+    "infra/setup/*",
     "factory.json",
     *STANDARD_GLOBS,
 )
@@ -58,6 +60,13 @@ SENSITIVE_GLOBS = (
     ".pre-commit-config.yaml",
     "*/Dockerfile",
     "*/.env",
+    "infra/*",
+)
+# Deployed by `task azure:setup`, not by the pipeline: merging changes nothing in Azure.
+AZURE_SETUP_GLOBS = (
+    "infra/foundation.bicep*",
+    "infra/main.bicep*",
+    "infra/modules/*",
 )
 SECRET_GLOBS = ("*.env.local", ".env.local")
 LAYER_GLOBS = {

@@ -70,3 +70,11 @@ def test_migrations_and_other_database_tests_are_not_locked() -> None:
 )
 def test_the_codeql_scan_is_locked(path: str) -> None:
     assert paths.matches(path, paths.LOCKED_GLOBS)
+
+
+def test_azure_files_need_a_person_and_the_setup_is_locked() -> None:
+    for path in ("infra/apps.bicep", "infra/main.bicep", "infra/modules/network.bicep"):
+        assert paths.matches(path, paths.SENSITIVE_GLOBS)
+        assert not paths.matches(path, paths.LOCKED_GLOBS)
+    for path in ("infra/setup/setup.py", "infra/setup/test_setup.py", "infra/setup/Dockerfile"):
+        assert paths.matches(path, paths.LOCKED_GLOBS)

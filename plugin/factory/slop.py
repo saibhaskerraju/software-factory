@@ -186,6 +186,10 @@ def _protected(touched: list[str], reapproved_spec: str = "") -> list[Finding]:
             )
         elif paths.matches(path, paths.LOCKED_GLOBS):
             findings.append(Finding("block", "locked-path", path, "must not change"))
+        elif paths.matches(path, paths.AZURE_SETUP_GLOBS):
+            # The pull request shows the rule and the path only, so the rule says what to do.
+            detail = "a person runs `task azure:setup` again after the merge"
+            findings.append(Finding("flag", "rerun-azure-setup-after-merge", path, detail))
         elif paths.matches(path, paths.SENSITIVE_GLOBS):
             findings.append(Finding("flag", "sensitive-path", path, "needs a person"))
     return findings

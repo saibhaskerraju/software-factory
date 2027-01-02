@@ -9,6 +9,8 @@ LAYERS = ("db", "api", "web")
 TYPES = ("feature", "fix")
 ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
 APP_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,38}[a-z0-9]$")
+# As the template's scripts/init.py checks it.
+ABBR_PATTERN = re.compile(r"^[a-z]{4,6}$")
 AC_PATTERN = re.compile(r"\bAC(\d+)\b")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 NO_QUESTIONS = ("", "none", "none.", "n/a", "-")
@@ -35,6 +37,7 @@ class Spec:
     criteria: tuple[str, ...]
     fingerprint: str
     type: str = "feature"
+    abbr: str = ""
 
 
 def parse_front_matter(text: str) -> tuple[dict[str, str | list[str]], str]:
@@ -184,7 +187,25 @@ def _validate(path: Path, text: str, fields: dict[str, str | list[str]], body: s
         criteria=acceptance_criteria(found["Acceptance criteria"]),
         fingerprint=fingerprint(text),
         type=type_,
+        abbr=_abbr(fields),
     )
+
+
+def _abbr(fields: dict[str, str | list[str]]) -> str:
+    """The app's abbreviation, or '' where the spec gives none."""
+    value = fields.get("abbr", "")
+    if value and not (isinstance(value, str) and ABBR_PATTERN.match(value)):
+        raise SpecError("'abbr' must be 4 to 6 lowercase letters, e.g. invp for invoice-portal")
+    return str(value) if value else ""
+
+
+def check_abbr(spec: Spec) -> None:
+    """A new app needs an abbreviation: Azure resources cannot be renamed later."""
+    if not spec.abbr:
+        raise SpecError(
+            "a new app needs 'abbr' in the front matter: 4 to 6 lowercase letters that start "
+            "its names in Azure and Application Insights. Ask the user for it"
+        )
 
 
 def check_no_open_questions(text: str) -> None:

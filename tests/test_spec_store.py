@@ -111,3 +111,13 @@ def test_a_feature_without_screens_need_not(tmp_path: Path) -> None:
         "db",
         "api",
     ]
+
+
+def test_only_a_new_app_needs_an_abbreviation(app_repo: Path, tmp_path: Path) -> None:
+    without = DRAFT.replace("abbr: todo\n", "")
+    write_draft(app_repo, without)
+    assert spec_store.save(app_repo, spec_store.draft_path(app_repo), "sharing")["abbr"] == ""
+    write_draft(tmp_path, without)
+    with pytest.raises(spec.SpecError, match="a new app needs 'abbr'"):
+        spec_store.save(tmp_path, spec_store.draft_path(tmp_path), "todo-list")
+    assert list((tmp_path / "inbox/todo").iterdir()) == []
