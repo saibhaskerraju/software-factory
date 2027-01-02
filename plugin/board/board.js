@@ -2,7 +2,8 @@
 // The live board: shows the factory's current job and sends your answers to it.
 // The factory decides every step; this page only draws what /api/events says.
 
-const token = new URLSearchParams(location.search).get("token") || "";
+const params = new URLSearchParams(location.search);
+const token = params.get("token") || "";
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ASKS = {
@@ -27,6 +28,10 @@ const BESIDE = {
   done: [-0.5, 13.5],
 };
 
+let track = ""; // whose steps and job the page shows
+let showing = params.get("view") === "guide" ? "guide" : "board";
+let latest = null; // what the server said last
+let events = null;
 let job = null;
 let view = null;
 let hall = null;
@@ -56,8 +61,11 @@ function nowLine() {
 }
 
 function render(state) {
+  latest = state;
   job = state.job;
-  document.title = `${job?.question ? "Waiting for you: " : ""}${state.app} factory`;
+  document.title = `${job?.question ? "Waiting for you: " : ""}${state.app || "New app"} factory`;
+  $("tab-board").textContent = job?.question ? "Live board: needs you" : "Live board";
+  renderGuide(state.guide);
   $("steps").hidden = !job;
   $("follow").hidden = !job || !view;
   $("title").textContent = job ? job.title : "No job yet";
@@ -135,7 +143,7 @@ async function post(path, text) {
     const response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Factory-Token": token },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, track }),
     });
     return (await response.json()).error || "";
   } catch {
@@ -271,6 +279,7 @@ function startHall() {
     return;
   }
   const size = () => view.size(innerWidth, innerHeight);
+  view.resting = () => showing !== "board"; // nothing is drawn for a view nobody sees
   view.animate = animate;
   view.easy = () => !hall.travelling && !fresh && !gliding;
   view.onframe = () => {
@@ -344,8 +353,27 @@ $("follow").addEventListener("click", () => {
   turned = false;
   wake();
 });
-startHall();
-const events = new EventSource(`api/events?token=${encodeURIComponent(token)}`);
-events.onopen = () => ($("link").hidden = true);
-events.onerror = () => ($("link").hidden = false); // EventSource reconnects by itself
-events.onmessage = (message) => render(JSON.parse(message.data));
+for (const name of ["guide", "board"])
+  $(`tab-${name}`).addEventListener("click", () => showView(name));
+
+// The hall is built when it is first looked at: it takes far more memory than the steps.
+function showView(name) {
+  showing = name;
+  document.body.dataset.view = name;
+  for (const tab of ["guide", "board"])
+    $(`tab-${tab}`).setAttribute("aria-pressed", String(tab === name));
+  if (name !== "board") return;
+  if (!view && $("flat").hidden) startHall();
+  if (view && latest) render(latest);
+}
+
+// Listens to one track: its steps, and the job of its app.
+function listen(key) {
+  track = key;
+  events?.close();
+  const query = new URLSearchParams({ token, track });
+  events = new EventSource(`api/events?${query}`);
+  events.onopen = () => ($("link").hidden = true);
+  events.onerror = () => ($("link").hidden = false); // EventSource reconnects by itself
+  events.onmessage = (message) => render(JSON.parse(message.data));
+}

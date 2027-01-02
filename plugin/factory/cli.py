@@ -17,6 +17,7 @@ from factory import (
     followup,
     gate,
     git,
+    guide,
     job,
     lessons,
     new,
@@ -63,11 +64,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("status")
     sub.add_parser("azure")
     sub.add_parser("runs").add_argument("job", nargs="?")
-    live = sub.add_parser("board")
-    live.add_argument("--port", type=int, default=0)
-    how = live.add_mutually_exclusive_group()
-    how.add_argument("--window", action="store_true", help="start it in a window of its own")
-    how.add_argument("--browser", action="store_true", help="open the page in the browser")
+    for name in board.VIEWS:
+        live = sub.add_parser(name)
+        live.add_argument("--port", type=int, default=0)
+        how = live.add_mutually_exclusive_group()
+        how.add_argument("--window", action="store_true", help="start it in a window of its own")
+        how.add_argument("--browser", action="store_true", help="open the page in the browser")
     wait = sub.add_parser("wait")
     wait.add_argument("job")
     wait.add_argument("--minutes", type=float, default=9.0)
@@ -147,6 +149,22 @@ def _lesson(root: Path, args: argparse.Namespace) -> dict:
     return {"lessons": lessons.all_lessons(root), "promote": lessons.to_promote(root)}
 
 
+def _page(root: Path, args: argparse.Namespace) -> dict | None:
+    if args.window:
+        return board.open_window(root, args.command)
+    return board.serve(root, args.port, args.browser, args.command)
+
+
+def _new(args: argparse.Namespace) -> dict:
+    app = new.create(args.spec, args.owner, args.workdir.resolve(), args.template, args.private)
+    return {
+        "app": str(app),
+        "visibility": "private" if args.private else "public",
+        "azure": spec.load(args.spec).azure,
+        "next": guide.remaining(app),
+    }
+
+
 def dispatch(args: argparse.Namespace) -> object:
     """Run one command and return what to print. Spec paths are relative to the root."""
     root = args.root.resolve()
@@ -175,19 +193,9 @@ def dispatch(args: argparse.Namespace) -> object:
         "status": lambda: _status(root),
         "azure": lambda: azure.status(root),
         "runs": lambda: runs.load(root, args.job) if args.job else runs.compare(root),
-        "board": lambda: (
-            board.open_window(root) if args.window else board.serve(root, args.port, args.browser)
-        ),
+        **dict.fromkeys(board.VIEWS, lambda: _page(root, args)),
         "wait": lambda: job.wait_for_person(root, args.job, args.minutes * 60),
-        "new": lambda: {
-            "app": str(
-                new.create(
-                    args.spec, args.owner, args.workdir.resolve(), args.template, args.private
-                )
-            ),
-            "visibility": "private" if args.private else "public",
-            "azure": spec.load(args.spec).azure,
-        },
+        "new": lambda: _new(args),
         "lesson": lambda: _lesson(root, args),
     }
     return commands[args.command]()

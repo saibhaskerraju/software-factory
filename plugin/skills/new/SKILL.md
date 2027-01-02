@@ -27,15 +27,12 @@ allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/py.sh" *), Bash(gh api user *), Re
    `factoryctl new <spec> --owner <owner> --workdir <folder>`, with `--private` if the
    arguments have it. This creates the repo from the template, runs its init for the layers,
    commits the spec to `docs/specs/<id>/` and pushes.
-5. Tell the user the new folder and the next steps:
-   - open a Claude Code session in it,
-   - run `task env:local && task verify` once to see the empty app green,
-   - run `/factory:run docs/specs/<id>/spec.md`,
-   - Azure, by the `azure` field of the result:
-     - `yes`: once `ci` and then `cd` have passed on GitHub, run `/factory:azure` in the app's
-       session. It checks that the app is ready and gives them the setup command, which they
-       run themselves, once per app. It costs money.
-     - `later`: nothing to do. The app works on their computer, CI tests every change and
-       the images go to GHCR, but nothing is deployed. When they want it on Azure, they run
-       `/factory:azure` in the app.
-     Never run an `azure:` task, or offer to.
+5. Tell the user the new folder, then the steps in `next` of the result, in order: for each its
+   title, where to run it, its `commands` exactly as written, what `about` says, and whether it
+   is optional. Leave none out and add none. Then say:
+   - `/factory:guide`, in this session or in one in the new folder, shows the same steps on a
+     page, with a tick for each and the live board beside them;
+   - if `azure` is `later`: the app works on their computer, CI tests every change and the
+     images go to GHCR, but nothing is deployed. When they want it on Azure, they run
+     `/factory:azure` in the app.
+   Never run an `azure:` task, or offer to.

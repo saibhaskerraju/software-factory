@@ -256,6 +256,10 @@ class View {
     }
   }
   tick(t) {
+    if (this.resting()) {
+      this.on = 0;
+      return;
+    }
     // While only the robots move, half the frames are enough: the page may be open for hours.
     if (this.easy() && t - this.last < 30) {
       requestAnimationFrame((q) => this.tick(q));

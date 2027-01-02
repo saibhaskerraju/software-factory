@@ -8,11 +8,11 @@
 | `plugin/factoryctl.py`, `plugin/guard.py`, `plugin/usage.py` | Entry points for the skills and the hooks |
 | `plugin/py.sh` | Finds Python 3.12+ on any OS (`python3`, `python`, `py`, or uv) and runs an entry point |
 | `plugin/agents/` | planner, test-writer, builder, code/security/ui reviewers, retro |
-| `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board`, `azure` |
-| `plugin/board/` | The live board's page: `board.js` shows the job and sends answers, `hall.js` is the robot line, `kit.js` its parts, `view.js` draws it with `three.min.js` |
+| `plugin/skills/` | `spec`, `new`, `run`, `status`, `runs`, `resume`, `revise`, `board`, `azure`, `guide` |
+| `plugin/board/` | The factory's page: `guide.js` shows the steps, `board.js` shows the job and sends answers, `hall.js` is the robot line, `kit.js` its parts, `view.js` draws it with `three.min.js` |
 | `plugin/hooks/hooks.json` | PreToolUse guard on Read, Edit, Write, Bash and documentation lookups; SubagentStop usage of the factory's agents |
 | `plugin/.mcp.json` | The documentation servers (Context7, Microsoft Learn, shadcn/ui) |
-| `plugin/templates/spec.md` | The spec template |
+| `plugin/templates/` | `spec.md`, the spec template; `steps.json`, the steps a person takes |
 | `inbox/` | Approved specs for apps that do not exist yet |
 | `tests/` | pytest suite for the factory itself |
 | `benchmarks/` | [Benchmarks](benchmarks.md): `bench.py` runs and compares them, `app/` is the sample app, `cases/` the specs with their hidden tests |
@@ -51,7 +51,8 @@ In `plugin/factory/`:
 | `shell` | which files a shell command writes, for the guard |
 | `lookup` | what a documentation lookup may send |
 | `floor` | draws the factory floor for the README |
-| `board` | the live board's server |
+| `guide` | the steps a person takes, and which are done |
+| `board` | the server of the page with the steps and the live board |
 | `record` | names of the job files |
 | `paths` | which paths belong to a layer, are tests or are locked |
 | `git` | git commands |

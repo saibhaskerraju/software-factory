@@ -3,11 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Factory board</title>
+  <title>Factory</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="board.css">
 </head>
 <body>
+  <nav aria-label="Views">
+    <button id="tab-guide" type="button" aria-pressed="false">Steps</button>
+    <button id="tab-board" type="button" aria-pressed="false">Live board</button>
+    <p id="link" role="status" hidden>Connection lost. Is the factory's window still open? Trying again…</p>
+  </nav>
+  <section id="guide" aria-labelledby="guide-title">
+    <div id="guide-head">
+      <h1 id="guide-title">Steps</h1>
+      <label for="track">Working on</label>
+      <select id="track"></select>
+    </div>
+    <p>Copy a command, run it where the table says, then tick it. The next command appears when the steps before it are ticked or skipped. Replace anything between &lt; and &gt; with your own.</p>
+    <p id="next" role="status"></p>
+    <p id="unsaved" role="alert" hidden></p>
+    <div id="table">
+      <table>
+        <thead>
+          <tr><th scope="col">Step</th><th scope="col">Where</th><th scope="col">Command</th><th scope="col">Optional</th><th scope="col">What it is for</th><th scope="col">What you get</th><th scope="col">Did it work?</th></tr>
+        </thead>
+      </table>
+    </div>
+  </section>
   <canvas id="hall" tabindex="0" aria-label="The job on the robot line, in 3D. Drag or use the arrow keys to turn, scroll to zoom."></canvas>
   <div id="labels" aria-hidden="true"></div>
   <main>
@@ -16,7 +38,6 @@
       <p id="now" role="status"></p>
       <p id="failures" hidden></p>
       <p id="said" role="status" hidden></p>
-      <p id="link" role="status" hidden>Connection lost. Trying again…</p>
       <p id="flat" hidden>This browser cannot draw the 3D view. Everything else works.</p>
     </header>
     <section id="ask" aria-labelledby="question" hidden>
@@ -41,5 +62,6 @@
   <script src="hall.js"></script>
   <script src="view.js"></script>
   <script src="board.js"></script>
+  <script src="guide.js"></script>
 </body>
 </html>

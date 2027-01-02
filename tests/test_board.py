@@ -36,10 +36,12 @@ def fetch(server: board.BoardServer, path: str, **headers: str) -> tuple[int, by
     return _open(request)
 
 
-def post(server: board.BoardServer, path: str, text: str, token: str) -> tuple[int, dict]:
+def post(
+    server: board.BoardServer, path: str, text: str, token: str, track: str = ""
+) -> tuple[int, dict]:
     request = urllib.request.Request(
         f"http://127.0.0.1:{server.server_port}{path}",
-        data=json.dumps({"text": text}).encode(),
+        data=json.dumps({"text": text, "track": track}).encode(),
         headers={"X-Factory-Token": token, "Content-Type": "application/json"},
         method="POST",
     )
@@ -168,6 +170,44 @@ def test_the_page_loads_only_files_the_board_serves(server: board.BoardServer) -
     assert all(fetch(server, path)[0] == 200 for path in board.PUBLIC)
 
 
+def test_the_page_opens_on_the_view_that_was_asked_for(app_repo: Path) -> None:
+    for view in board.VIEWS:
+        server = board.BoardServer(app_repo, 0, view)
+        server.server_close()
+        assert server.url.endswith(f"&view={view}")
+        assert f" {view}" in board.own_window(app_repo, view)
+
+
+def test_the_steps_work_before_there_is_an_app(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(board.subprocess, "Popen", lambda *args, **kwargs: None)
+    assert board.open_window(tmp_path, "guide", windows=True)["window"] is True
+    shown = board.page(tmp_path)
+    assert shown["job"] is None and shown["guide"]["tracks"][0]["name"] == "New app"
+
+
+def test_a_tick_is_sent_and_shown(server: board.BoardServer) -> None:
+    path = "/api/steps/verify"
+    assert post(server, path, "done", "wrong")[0] == 403
+    status, refused = post(server, path, "done", server.token)
+    assert status == 409 and "reload" in refused["error"]
+    status, page = post(server, path, "done", server.token, track=JOB)
+    states = {s["id"]: s["state"] for g in page["guide"]["groups"] for s in g["steps"]}
+    assert status == 200 and states["verify"] == "done"
+
+
+def test_the_job_of_the_chosen_app_is_answered(app_repo: Path) -> None:
+    """The page was opened in the factory repo, before the app existed."""
+    job.start(app_repo, app_repo / SPEC)
+    job.block(app_repo, JOB, "which colour?")
+    home = app_repo.parent / "factory-repo"
+    for app in ("todo", "other"):
+        spec = home / "inbox" / app / JOB / "spec.md"
+        spec.parent.mkdir(parents=True)
+        spec.write_text((app_repo / SPEC).read_text())
+    assert board.page(home, f"todo/{JOB}")["job"]["question"]["text"] == "which colour?"
+    assert board.page(home, f"other/{JOB}")["job"] is None
+
+
 def test_another_host_name_is_refused(server: board.BoardServer) -> None:
     status, _ = fetch(server, f"/api/state?token={server.token}", Host="evil.example")
     assert status == 403
@@ -240,4 +280,4 @@ def test_the_window_opens_the_page_and_speaks_to_a_person(
     board.serve(app_repo, browser=True)
     (url,) = opened
     text = capsys.readouterr().out
-    assert url in text and "Close this window to stop the board" in text
+    assert url in text and "Close this window to stop the page" in text
